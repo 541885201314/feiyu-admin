@@ -457,11 +457,11 @@ async function refreshAll(silent) {
 function renderData() {
   const d = DATA || {};
   const st = (d.stat && d.stat.login) || {};
-  const stt = (d.stat && d.stat.status) || {};
+  const online = !!(d.stat && (d.stat.online || (d.stat.status && d.stat.status.online)));
   $("#bLogin").textContent = st.nickname ? `${st.nickname} (${st.user_id})` : "未登录";
   $("#bLogin").className = "badge " + (st.user_id ? "on" : "off");
-  $("#bOnline").textContent = stt.online ? "QQ 在线" : "QQ 离线";
-  $("#bOnline").className = "badge " + (stt.online ? "on" : "off");
+  $("#bOnline").textContent = online ? "QQ 在线" : "QQ 离线";
+  $("#bOnline").className = "badge " + (online ? "on" : "off");
 
   const sess = d.sessions || [];
   $("#sessCount").textContent = sess.length;
