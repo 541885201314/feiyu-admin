@@ -530,6 +530,7 @@ const MQ_RES = "feiyu/" + MQ_DEV + "/res";
 const MQ_SECRET = "fy9x2KpQ7mZt-ctrl";
 const MQ_CID = "feiyu-ui-" + Math.random().toString(36).slice(2, 10);
 let MQC = null, MQ_OK = 0;
+const WAIT = new Map();          // id -> {resolve, t0}，等待 final 回执
 const DATA_URL = "data.json";
 const QR_SRC = "https://api.github.com/repos/541885201314/feiyu-qr/contents/qr.txt";
 const QR_BAK = [
@@ -582,9 +583,9 @@ function mqStatus(cls, txt) {
 
 function dispatchRes(d) {
   if (!d || !d.id) return;
-  if (d.stage === "accepted") return;
+  if (d.stage === "accepted") return;          // accepted 只是受理回执，等 final
   const w = WAIT.get(d.id);
-  if (!w) return;
+  if (!w) return;                              // 没人等，可能是别的标签页发的
   WAIT.delete(d.id);
   d._rtt = Date.now() - w.t0;
   w.resolve(d);
