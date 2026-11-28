@@ -441,7 +441,7 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
   <!-- ============ 系统 ============ -->
   <section class="pane" id="pane-sys">
     <div class="card">
-      <h3>进程</h3>
+      <h3>进程 <span class="hint">来自 get_stats（get_state full 会因体积被裁剪掉）</span></h3>
       <div id="sysProcs" class="muted">点右上刷新</div>
     </div>
     <div class="card">
@@ -454,7 +454,10 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
     </div>
     <div class="card">
       <h3>原始状态 JSON</h3>
-      <div class="row" style="margin-bottom:10px"><button class="sm" id="sysLoadFull">加载完整 state</button></div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="sm pri" id="sysLoadFull">加载完整状态</button>
+        <button class="sm" id="sysLoadStats">只刷进程/内存</button>
+      </div>
       <pre id="sysRaw" style="display:none"></pre>
     </div>
   </section>
@@ -1060,8 +1063,8 @@ function renderSys() {
     const cfg = s.cfg || ((DATA || {}).stat || {}).cfg || {};
     $("#sysCfg").textContent = Object.keys(cfg).length ? JSON.stringify(cfg, null, 2) : "（点右上刷新加载配置）";
   }
-  renderSysProcs(s.procs);
-  renderSysMem(s.mem);
+  if ($("#sysProcs")) renderSysProcs(s._procs);
+  if ($("#sysMem")) renderSysMem(s._mem);
 }
 
 /* ===================== 二维码 ===================== */
@@ -1145,6 +1148,7 @@ function bind() {
     if (name === "chat") renderChatList();
     if (name === "welcome") renderWelcomeTable();
     if (name === "token") loadToken();
+    if (name === "sys") { if (!(ST && ST._procs)) $("#sysLoadStats").click(); }
   }));
   $("#btnRefresh").addEventListener("click", e => refreshAll(e.currentTarget));
 
@@ -1318,15 +1322,33 @@ function bind() {
   });
 
   // 系统
+  $("#sysLoadStats").addEventListener("click", async e => {
+    const b = e.currentTarget;
+    b.disabled = true; b.classList.add("busy");
+    try {
+      const d = await call("get_stats", {}, { wait: 70000 });
+      ST = Object.assign({}, ST, { _procs: d.procs, _mem: d.mem });
+      renderSysProcs(d.procs);
+      renderSysMem(d.mem);
+      const pre = $("#sysRaw");
+      pre.style.display = "block";
+      pre.textContent = JSON.stringify({ procs: d.procs, mem: d.mem, tokens: (d.tokens || {}).total, msgs: d.msgs }, null, 2).slice(0, 20000);
+      toast(`已刷新：${(d.procs || []).length} 个进程`);
+    } catch (err) { toast("刷新失败：" + err.message, "err"); }
+    finally { b.disabled = false; b.classList.remove("busy"); }
+  });
   $("#sysLoadFull").addEventListener("click", async e => {
     const pre = $("#sysRaw"); pre.style.display = "block"; pre.textContent = "加载中…";
     e.currentTarget.disabled = true; e.currentTarget.classList.add("busy");
     try {
       const d = await call("get_state", { full: true }, { wait: 90000 });
       applyState(d.state, d.revision);
-      renderSysProcs(d.procs);
-      renderSysMem(d.mem);
-      if (d.cfg) { ST = Object.assign({}, ST, { cfg: d.cfg }); renderSys(); }
+      if (d.cfg) { ST = Object.assign({}, ST, { cfg: d.cfg }); }
+      if (d.mem) { ST = Object.assign({}, ST, { _mem: d.mem }); renderSysMem(d.mem); }
+      if (d.procs_n != null && !d.procs) {
+        $("#sysProcs").innerHTML = `<span class="muted">完整状态里 procs 被体积裁剪（${d.procs_n} 条），点「只刷进程/内存」看明细</span>`;
+      } else { renderSysProcs(d.procs); }
+      renderSys();
       pre.textContent = JSON.stringify(d, null, 2).slice(0, 40000);
       toast("已加载完整状态");
     } catch (err) { pre.textContent = "失败：" + err.message; }
