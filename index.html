@@ -138,6 +138,7 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
   <button data-tab="welcome">欢迎语</button>
   <button data-tab="rule">回复规则</button>
   <button data-tab="chat">聊天记录</button>
+  <button data-tab="mem">记忆库</button>
   <button data-tab="group">群管理</button>
   <button data-tab="token">Token 统计</button>
   <button data-tab="qr">扫码登录</button>
@@ -309,6 +310,56 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
           <button class="pri" id="chatSend">发送</button>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ 记忆库 ============ -->
+  <section class="pane" id="pane-mem">
+    <div class="card">
+      <h3>统计 <span class="hint">鲸鲸的长期记忆（SQLite）</span></h3>
+      <div class="grid g4" id="memStat"></div>
+      <div id="memByGroup" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h3>检索与操作</h3>
+      <div class="row" style="margin-bottom:10px">
+        <select id="memGid" style="max-width:280px"><option value="">全部群</option></select>
+        <input id="memKw" placeholder="关键词（内容模糊匹配）" style="max-width:260px">
+        <select id="memLimit" style="max-width:120px">
+          <option value="50">50 条</option>
+          <option value="100" selected>100 条</option>
+          <option value="200">200 条</option>
+          <option value="500">500 条</option>
+        </select>
+        <button class="pri" id="memLoad">查询</button>
+        <button id="memSelAll">全选/反选</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="danger" id="memDelSel">删除勾选</button>
+        <button class="danger" id="memDelKw">按关键词删除</button>
+        <button class="danger" id="memDelGid">清空该群记忆</button>
+      </div>
+      <div style="overflow:auto"><table id="memTable">
+        <thead><tr>
+          <th style="width:36px"><input type="checkbox" id="memChkAll" style="width:auto"></th>
+          <th style="width:56px">#</th><th style="width:110px">时间</th>
+          <th style="width:120px">群</th><th style="width:150px">说的人</th>
+          <th>内容</th><th style="width:70px">操作</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="muted" id="memEmpty" style="margin-top:10px"></p>
+    </div>
+    <div class="card">
+      <h3>手动添加一条 <span class="hint">相当于在群里说「记住 xxx」</span></h3>
+      <div class="grid g3">
+        <div><label>群号</label><input id="memAddGid" placeholder="如 685089915"></div>
+        <div><label>QQ</label><input id="memAddUid" placeholder="如 2722820798"></div>
+        <div><label>昵称</label><input id="memAddNick" placeholder="如 技术团队-清风代理"></div>
+      </div>
+      <div style="margin-top:10px"><label>内容（≤400 字）</label>
+        <textarea id="memAddText" placeholder="例如：主人的猫叫团子"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="memAdd">写入记忆</button></div>
     </div>
   </section>
 
@@ -930,6 +981,16 @@ function renderRule() {
 }
 
 /* ===================== 群表格 ===================== */
+function fillMemGidSelect() {
+  const sel = $("#memGid");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部群</option>' + (GROUPS || []).map(g =>
+    `<option value="${esc(g.group_id)}">${esc(g.group_name || g.group_id)}（${g.group_id}）</option>`
+  ).join("");
+  if (cur) sel.value = cur;
+}
+
 function renderGroupTable() {
   const tb = $("#groupTable tbody");
   if (!tb) return;
@@ -1119,6 +1180,74 @@ async function qrTick(force) {
   }
 }
 
+/* ===================== 记忆库 ===================== */
+let MEM_ROWS = [];
+
+function memGroupLabel(gid) {
+  const g = (GROUPS || []).find(x => String(x.group_id) === String(gid));
+  if (g) return g.group_name || gid;
+  return gid || "-";
+}
+
+function renderMemStat(d) {
+  const box = $("#memStat");
+  if (!box) return;
+  const total = d.total != null ? d.total : "-";
+  box.innerHTML = `<div><div class="kv"><b>记忆总数</b><span>${num(total)}</span></div></div>`
+    + `<div><div class="kv"><b>本次显示</b><span>${MEM_ROWS.length}</span></div></div>`;
+  const bg = $("#memByGroup");
+  if (bg && d.by_group) {
+    if (!d.by_group.length) { bg.innerHTML = '<span class="muted">还没有任何记忆</span>'; }
+    else {
+      bg.innerHTML = d.by_group.map(g =>
+        `<span class="chip">${esc(memGroupLabel(g.gid))}<b data-gid="${esc(g.gid)}" class="memQuick" title="只看这个群">${num(g.n)}</b></span>`
+      ).join("");
+      $$(".memQuick").forEach(b => b.addEventListener("click", () => {
+        $("#memGid").value = b.dataset.gid; loadMem();
+      }));
+    }
+  }
+}
+
+function renderMemTable() {
+  const tb = $("#memTable tbody");
+  tb.innerHTML = MEM_ROWS.map(r => `<tr>
+    <td><input type="checkbox" class="memChk" value="${r.id}" style="width:auto"></td>
+    <td class="mono">${r.id}</td>
+    <td class="mono">${esc(fmtT(r.ts))}</td>
+    <td title="${esc(r.gid || "")}">${esc(memGroupLabel(r.gid))}</td>
+    <td>${esc(r.nick || r.uid || "-")}</td>
+    <td style="white-space:pre-wrap;word-break:break-word">${esc(r.txt)}</td>
+    <td><button class="sm danger memOne" data-id="${r.id}">删</button></td>
+  </tr>`).join("");
+  $("#memEmpty").textContent = MEM_ROWS.length ? "" : "没有匹配的记忆";
+  $$(".memOne").forEach(b => b.addEventListener("click", async ev => {
+    if (!window.confirm("删除 #" + b.dataset.id + " ？")) return;
+    const d = await run(ev.currentTarget, "mem_del", { ids: [Number(b.dataset.id)] }, {});
+    if (d) { toast("已删除，剩余 " + d.total); loadMem(); }
+  }));
+}
+
+async function loadMem(btn) {
+  if (btn) { btn.disabled = true; btn.classList.add("busy"); }
+  try {
+    const gid = $("#memGid").value || "";
+    const kw = ($("#memKw").value || "").trim();
+    const limit = Number($("#memLimit").value) || 100;
+    const [lst, st] = await Promise.all([
+      call("mem_list", { gid, kw, limit }, { wait: 45000 }),
+      call("mem_stats", {}, { wait: 45000 })
+    ]);
+    MEM_ROWS = lst.rows || [];
+    renderMemTable();
+    renderMemStat({ total: (st && st.total != null) ? st.total : lst.total, by_group: st ? st.by_group : [] });
+  } catch (e) {
+    toast("读取记忆失败：" + e.message, "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove("busy"); }
+  }
+}
+
 /* ===================== 刷新 ===================== */
 async function refreshAll(btn) {
   if (btn) { btn.disabled = true; btn.classList.add("busy"); }
@@ -1128,6 +1257,7 @@ async function refreshAll(btn) {
     const g = await call("get_groups", {}, { wait: 90000 });
     GROUPS = g.groups || [];
     FRIENDS = g.friends || [];
+    fillMemGidSelect();
     renderGroupTable();
     renderWelcomeTable();
     renderChatList();
@@ -1147,6 +1277,7 @@ function bind() {
     if (name === "qr") qrTick(true);
     if (name === "chat") renderChatList();
     if (name === "welcome") renderWelcomeTable();
+    if (name === "mem") loadMem();
     if (name === "token") loadToken();
     if (name === "sys") { if (!(ST && ST._procs)) $("#sysLoadStats").click(); }
   }));
@@ -1195,9 +1326,53 @@ function bind() {
   $("#wgPreview").addEventListener("click", () => doPreview(null));
   $("#wReload").addEventListener("click", async e => {
     const g = await run(e.currentTarget, "get_groups", {}, { wait: 90000 });
-    if (g) { GROUPS = g.groups || []; FRIENDS = g.friends || []; renderGroupTable(); renderWelcomeTable(); renderGroupTable(); toast(`已加载 ${GROUPS.length} 个群`); }
+    if (g) { GROUPS = g.groups || []; FRIENDS = g.friends || []; fillMemGidSelect(); renderGroupTable(); renderWelcomeTable(); renderGroupTable(); toast(`已加载 ${GROUPS.length} 个群`); }
   });
   $("#wSearch").addEventListener("input", () => renderWelcomeTable());
+
+  // 记忆库
+  $("#memLoad").addEventListener("click", e => loadMem(e.currentTarget));
+  $("#memKw").addEventListener("keydown", e => { if (e.key === "Enter") loadMem($("#memLoad")); });
+  $("#memChkAll").addEventListener("change", e => {
+    $$(".memChk").forEach(c => { c.checked = e.currentTarget.checked; });
+  });
+  $("#memSelAll").addEventListener("click", () => {
+    $$(".memChk").forEach(c => { c.checked = !c.checked; });
+  });
+  $("#memDelSel").addEventListener("click", async e => {
+    const ids = $$(".memChk").filter(c => c.checked).map(c => Number(c.value));
+    if (!ids.length) return toast("先勾选要删的条目", "warn");
+    if (!window.confirm(`删除 ${ids.length} 条记忆？不可恢复。`)) return;
+    const d = await run(e.currentTarget, "mem_del", { ids });
+    if (d) { toast(`已删除 ${d.deleted} 条，剩余 ${d.total}`); loadMem(); }
+  });
+  $("#memDelKw").addEventListener("click", async e => {
+    const kw = ($("#memKw").value || "").trim();
+    if (!kw) return toast("先在关键词框填入要删的内容", "warn");
+    const gid = $("#memGid").value || "";
+    if (!window.confirm(`删除${gid ? "群 " + memGroupLabel(gid) + " 中" : "全部群里"}含「${kw}」的记忆？`)) return;
+    const d = await run(e.currentTarget, "mem_del", { gid, kw });
+    if (d) { toast(`已删除 ${d.deleted} 条，剩余 ${d.total}`); loadMem(); }
+  });
+  $("#memDelGid").addEventListener("click", async e => {
+    const gid = $("#memGid").value || "";
+    if (!gid) return toast("先在上方下拉选中一个群", "warn");
+    if (!window.confirm(`清空「${memGroupLabel(gid)}」的全部记忆？`)) return;
+    const d = await run(e.currentTarget, "mem_del", { gid });
+    if (d) { toast(`已删除 ${d.deleted} 条，剩余 ${d.total}`); loadMem(); }
+  });
+  $("#memAdd").addEventListener("click", async e => {
+    const gid = ($("#memAddGid").value || "").trim();
+    const text = ($("#memAddText").value || "").trim();
+    if (!gid) return toast("群号必填", "warn");
+    if (!text) return toast("内容必填", "warn");
+    const d = await run(e.currentTarget, "mem_add", {
+      gid, text,
+      uid: ($("#memAddUid").value || "").trim(),
+      nick: ($("#memAddNick").value || "").trim()
+    });
+    if (d) { $("#memAddText").value = ""; toast(`已写入 #${d.id}，共 ${d.total} 条`); loadMem(); }
+  });
 
   // 回复规则
   $("#ruleWordAdd").addEventListener("click", async e => {
