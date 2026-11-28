@@ -125,6 +125,7 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
 <header>
   <h1>🐳 鲸鲸企业控制台</h1>
   <span class="badge" id="bOnline"><span class="dot"></span>连接中</span>
+  <span class="badge" id="bLink"><span class="dot warn"></span>连接中</span>
   <span class="badge" id="bRev">rev -</span>
   <span class="badge" id="bPend" style="display:none">操作中…</span>
   <div class="sp"></div>
@@ -556,24 +557,23 @@ function pend(delta) {
 }
 let pendingCount = 0;
 
+/* 发指令：每镜像只试 1 次（重试会翻倍消耗 ntfy 配额，反而更容易 429） */
 async function postAll(topic, text, title) {
   let okBase = null, lastErr = "";
   for (const base of MIRRORS) {
-    for (let i = 0; i < 3; i++) {
-      try {
-        const ctl = new AbortController();
-        const t = setTimeout(() => ctl.abort(), 8000);
-        const r = await fetch(base + "/" + topic, {
-          method: "POST", body: text, signal: ctl.signal,
-          headers: { "Content-Type": "text/plain; charset=utf-8", "Title": (title || "ui").replace(/[^\x20-\x7e]/g, "?") }
-        });
-        clearTimeout(t);
-        if (r.ok) { okBase = base; break; }
-        lastErr = `HTTP ${r.status}`;
-      } catch (e) { lastErr = e.name === "AbortError" ? "超时" : String(e.message || e); }
-      await sleep(300 + i * 400);
-    }
-    if (okBase) break;
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 9000);
+      const r = await fetch(base + "/" + topic, {
+        method: "POST", body: text, signal: ctl.signal,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Title": (title || "ui").replace(/[^\x20-\x7e]/g, "?") }
+      });
+      clearTimeout(t);
+      if (r.ok) { okBase = base; break; }
+      lastErr = `HTTP ${r.status}`;
+      if (r.status === 429) { lastErr = "通道限流(429)，请等 10 秒再点"; break; }
+    } catch (e) { lastErr = e.name === "AbortError" ? "超时" : String(e.message || e); }
+    await sleep(200);
   }
   if (!okBase) throw new Error("指令发送失败：" + (lastErr || "所有镜像不可用"));
   return okBase;
@@ -608,24 +608,104 @@ async function pollTopic(topic, sinceSec) {
   return res;
 }
 
+/* ===================== SSE 回执引擎 =====================
+   一条 EventSource 长连接只算 1 次 ntfy 请求，回执到达即触发，
+   彻底取代原来的 700ms × 2 镜像轮询（那是 171 次/分钟，必然 429）。 */
+const WAIT = new Map();      // id -> {resolve, t0}
+let SSE_OPEN = 0;            // 打开的镜像数
+let SSE_LAST = 0;            // 最近一次收到回执的时间
+let SSE_ES = [];
+
+/* ntfy 的 SSE 帧是外层包裹：data 里是 {id,event,title,message:"<真正的回执 JSON>"}
+   所以必须先取出 d.message 再解析一次。 */
+function unwrapRes(ev) {
+  let d;
+  try { d = JSON.parse(ev); } catch (e) { return null; }
+  if (!d) return null;
+  if (d.event === "open" || d.event === "keepalive") return null;
+  if (typeof d.message === "string") {
+    try { return JSON.parse(d.message); } catch (e) { return null; }
+  }
+  return d;
+}
+
+function dispatchRes(d) {
+  if (!d || !d.id) return;
+  if (d.stage === "accepted") return;          // 早回执，继续等 final
+  SSE_LAST = Date.now();
+  const w = WAIT.get(d.id);
+  if (!w) return;                              // 没人等（可能是别的标签页发的）
+  WAIT.delete(d.id);
+  d._rtt = Date.now() - w.t0;
+  w.resolve(d);
+}
+
+function connectSSE(base) {
+  let es;
+  const since = Math.floor(Date.now() / 1000) - 120;
+  try {
+    es = new EventSource(`${base}/${RES}/sse?since=${since}`);
+  } catch (e) { setTimeout(() => connectSSE(base), 5000); return; }
+  SSE_ES.push(es);
+  es.onopen = () => { SSE_OPEN++; setLink(); };
+  es.onmessage = ev => {
+    const d = unwrapRes(ev.data);
+    if (d) dispatchRes(d);
+  };
+  es.onerror = () => {
+    if (es.readyState === 2) {                 // CLOSED：浏览器不会自动重连，手动重试
+      SSE_OPEN = Math.max(0, SSE_OPEN - 1); setLink();
+      try { es.close(); } catch (e) {}
+      SSE_ES = SSE_ES.filter(x => x !== es);
+      setTimeout(() => connectSSE(base), 4000);
+    }
+  };
+}
+
+function setLink() {
+  const b = document.getElementById("bLink");
+  if (!b) return;
+  if (SSE_OPEN > 0) { b.className = "badge on"; b.innerHTML = '<span class="dot ok"></span>实时通道'; }
+  else { b.className = "badge warn"; b.innerHTML = '<span class="dot warn"></span>兜底轮询'; }
+}
+
+function startSSE() { MIRRORS.forEach(connectSSE); }
+
+/* 兜底：仅当 SSE 全部断开才轮询，间隔 20 秒（2 镜像 ≈ 6 次/分钟，安全） */
+async function fallbackTick() {
+  if (SSE_OPEN > 0) return;
+  if (!WAIT.size) return;
+  const since = Math.floor(Date.now() / 1000) - 90;
+  const msgs = await pollTopic(RES, since);
+  for (const m of msgs) {
+    let d; try { d = JSON.parse(m.message); } catch (e) { continue; }
+    dispatchRes(d);
+  }
+}
+
 /* 核心：发指令 + 等回执。服务端已做幂等，重复 id 不会重复执行。 */
 async function callOnce(action, params, wait) {
   const id = "u" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
   const t0 = Date.now();
-  await postAll(CMD, JSON.stringify({ k: SECRET, id: id, a: action, p: params || {} }), "ui-" + action);
-  while (Date.now() - t0 < wait) {
-    const msgs = await pollTopic(RES, Math.floor(t0 / 1000) - 3);
-    for (const m of msgs) {
-      let d;
-      try { d = JSON.parse(m.message); } catch (e) { continue; }
-      if (!d || d.id !== id) continue;
-      if (d.stage === "accepted") continue;      // 服务端的早回执，继续等 final
-      d._rtt = Date.now() - t0;
-      return d;
-    }
-    await sleep(700);
+  const pr = new Promise(resolve => WAIT.set(id, { resolve, t0 }));
+  try {
+    await postAll(CMD, JSON.stringify({ k: SECRET, id: id, a: action, p: params || {} }), "ui-" + action);
+  } catch (e) {
+    WAIT.delete(id);
+    throw e;
   }
-  throw new Error(`超时：后台 ${Math.round(wait / 1000)} 秒内没回应（指令可能已生效，点右上刷新看看）`);
+  let timer;
+  const timeout = new Promise((_, rej) => {
+    timer = setTimeout(() => {
+      WAIT.delete(id);
+      rej(new Error(`超时：${Math.round(wait / 1000)} 秒没收到回执（指令可能已生效，点右上刷新）`));
+    }, wait);
+  });
+  try {
+    return await Promise.race([pr, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function call(action, params, opt) {
@@ -1371,7 +1451,7 @@ function bind() {
       uid: ($("#memAddUid").value || "").trim(),
       nick: ($("#memAddNick").value || "").trim()
     });
-    if (d) { $("#memAddText").value = ""; toast(`已写入 #${d.id}，共 ${d.total} 条`); loadMem(); }
+    if (d) { $("#memAddText").value = ""; toast(`已写入 #${d.mid != null ? d.mid : d.id}，共 ${d.total} 条`); loadMem(); }
   });
 
   // 回复规则
@@ -1613,6 +1693,8 @@ async function loadToken() {
     toast("首次同步失败：" + e.message + "（页面仍可操作）", "warn");
   }
   // 定时刷新数据
+  startSSE();
+  setInterval(fallbackTick, 20000);
   setInterval(() => { if (!document.hidden) loadData(); }, 15000);
   // 聊天 tab 打开时重绘
   setInterval(() => {
