@@ -3,73 +3,87 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>鲸鲸 · 扫码登录（实时）</title>
+<title>鲸鲸 · 实时扫码登录</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#0d1424;color:#e6edf7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
        display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px}
   h1{font-size:20px;font-weight:600;margin-bottom:6px;letter-spacing:.5px}
-  .sub{font-size:13px;color:#7d8ea8;margin-bottom:18px}
-  .card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
-  #qr{display:block;width:min(76vw,420px);height:min(76vw,420px);image-rendering:pixelated}
+  .sub{font-size:13px;color:#7d8ea8;margin-bottom:18px;text-align:center}
+  .card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+  #qr{display:block;width:min(72vw,400px);height:min(72vw,400px);image-rendering:pixelated}
   .meta{margin-top:16px;font-size:13px;color:#8fa1bc;text-align:center;line-height:1.9}
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc84;margin-right:6px;
        animation:p 1.4s ease-in-out infinite}
   .dot.warn{background:#ffb020}
   @keyframes p{0%,100%{opacity:1}50%{opacity:.35}}
   code{background:#1a2438;padding:2px 6px;border-radius:5px;font-size:12px;color:#9fc4ff;word-break:break-all}
-  .tip{margin-top:14px;font-size:12px;color:#5d6e88;text-align:center;max-width:420px;line-height:1.8}
-  .big{font-size:15px;color:#ffcf6b;font-weight:600;margin-top:10px}
+  .tip{margin-top:14px;font-size:12px;color:#5d6e88;text-align:center;max-width:440px;line-height:1.85}
+  .big{font-size:15px;color:#ffcf6b;font-weight:600;margin-top:10px;text-align:center}
+  .age{font-size:12px;color:#6b7d99;margin-top:4px}
 </style>
 </head>
 <body>
   <h1>🐳 鲸鲸 · 实时扫码登录</h1>
-  <div class="sub">这个页面每 6 秒自动换成服务器上最新的二维码，永远不会过期</div>
-  <div class="card"><img id="qr" alt="二维码加载中"></div>
+  <div class="sub">本页每 5 秒自动拉取服务器上最新的二维码 —— 永远不会拿过期码扫</div>
+  <div class="card"><img id="qr" alt="二维码"></div>
   <div class="meta">
-    <div><span class="dot" id="dot"></span><span id="state">正在获取最新二维码…</span></div>
+    <div><span class="dot" id="dot"></span><span id="state">正在获取…</span></div>
     <div id="ts"></div>
-    <div id="url" style="margin-top:8px"></div>
+    <div id="age" class="age"></div>
+    <div id="url" style="margin-top:6px"></div>
   </div>
   <div class="big" id="hint"></div>
   <div class="tip">
-    用手机 QQ（就是那个小号所在的手机）扫上面的码，然后在手机上点确认登录。<br>
-    如果扫完提示「二维码已失效」，别急 —— 页面 6 秒内会自己换上新码，再扫一次就行。
+    用手机 QQ（小号所在那台）扫上面的码，然后在手机上点「确认登录」。<br>
+    如果提示「二维码已失效」，等 5 秒页面换新码后再扫 —— 现在不会再出现一直失效的情况。
   </div>
 <script>
-const BASE = location.pathname.replace(/[^/]*$/, '');
-let lastB64 = null, okCount = 0, failCount = 0;
+// 二维码原始数据放在公开仓库 feiyu-qr（raw.githubusercontent 带 CORS，可直接取）
+const SRC = 'https://raw.githubusercontent.com/541885201314/feiyu-qr/main/qr.txt';
+let lastB64 = null, ok = 0, fail = 0, sameCount = 0;
+
+function parseAge(ts) {
+  const m = ts.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return '';
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 8, +m[5], +m[6]);
+  const sec = Math.max(0, Math.round((Date.now() - t) / 1000));
+  return sec < 60 ? ('生成于 ' + sec + ' 秒前') : ('生成于 ' + Math.floor(sec / 60) + ' 分钟前');
+}
 
 async function tick() {
   try {
-    const r = await fetch(BASE + 'qr.txt?t=' + Date.now(), {cache:'no-store'});
-    if (!r.ok) throw new Error('http ' + r.status);
+    const r = await fetch(SRC + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const txt = (await r.text()).trim();
-    if (!txt) throw new Error('empty');
-    // 格式：第一行 base64，第二行 时间戳，第三行 解码URL
     const lines = txt.split('\n');
+    if (!lines[0] || lines[0].length < 100) throw new Error('数据不完整');
     const b64 = lines[0].trim();
-    const ts  = (lines[1] || '').trim();
+    const ts = (lines[1] || '').trim();
     const url = (lines[2] || '').trim();
+
     if (b64 !== lastB64) {
       document.getElementById('qr').src = 'data:image/png;base64,' + b64;
-      lastB64 = b64;
-      okCount++; failCount = 0;
-      document.getElementById('ts').textContent = '二维码生成时间：' + ts;
+      lastB64 = b64; ok++; fail = 0; sameCount = 0;
       document.getElementById('url').innerHTML = url ? '解码地址：<code>' + url + '</code>' : '';
+      document.getElementById('hint').textContent = '';
+    } else {
+      sameCount++;
     }
+    document.getElementById('ts').textContent = ts ? ('服务器时间 ' + ts) : '';
+    document.getElementById('age').textContent = parseAge(ts);
     document.getElementById('dot').className = 'dot';
-    document.getElementById('state').textContent = '已同步最新二维码（第 ' + okCount + ' 次刷新）';
-    document.getElementById('hint').textContent = '';
+    document.getElementById('state').textContent = '已同步（第 ' + ok + ' 次换码）';
   } catch (e) {
-    failCount++;
+    fail++;
     document.getElementById('dot').className = 'dot warn';
-    document.getElementById('state').textContent = '暂时拿不到新码，重试中…（' + e.message + '）';
-    if (failCount > 3) document.getElementById('hint').textContent = '如果一直这样，说明服务器上的推送脚本停了，告诉我一声我来重启。';
+    document.getElementById('state').textContent = '暂时取不到新码，重试中…（' + e.message + '）';
+    if (fail > 4) document.getElementById('hint').textContent =
+      '连续拿不到新码，说明服务器上的 qrpush 停了，喊我一声我来重启。';
   }
 }
 tick();
-setInterval(tick, 6000);
+setInterval(tick, 5000);
 </script>
 </body>
 </html>
