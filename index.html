@@ -120,6 +120,7 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
 .three button.on.off{background:#5c2731}
 .three button.on.inherit{background:#3a3350}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 </head>
 <body>
 <header>
@@ -520,8 +521,15 @@ pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:1
 <script>
 "use strict";
 /* ===================== 常量 ===================== */
-const MIRRORS = ["https://ntfy.envs.net", "https://ntfy.mzte.de"];
-const CMD = "feiyu26ctrl", RES = "feiyu26ctrlres", SECRET = "fy9x2KpQ7mZt-ctrl";
+/* ===== MQTT 传输层（无配额、推送即达） ===== */
+const MQ_URL = "wss://broker.emqx.io:8084/mqtt";
+const MQ_URL2 = "wss://test.mosquitto.org:8081/mqtt";
+const MQ_DEV = "whale3816269751";
+const MQ_CMD = "feiyu/" + MQ_DEV + "/cmd";
+const MQ_RES = "feiyu/" + MQ_DEV + "/res";
+const MQ_SECRET = "fy9x2KpQ7mZt-ctrl";
+const MQ_CID = "feiyu-ui-" + Math.random().toString(36).slice(2, 10);
+let MQC = null, MQ_OK = 0;
 const DATA_URL = "data.json";
 const QR_SRC = "https://api.github.com/repos/541885201314/feiyu-qr/contents/qr.txt";
 const QR_BAK = [
@@ -558,130 +566,63 @@ function pend(delta) {
 let pendingCount = 0;
 
 /* 发指令：每镜像只试 1 次（重试会翻倍消耗 ntfy 配额，反而更容易 429） */
-async function postAll(topic, text, title) {
-  let okBase = null, lastErr = "";
-  for (const base of MIRRORS) {
-    try {
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 9000);
-      const r = await fetch(base + "/" + topic, {
-        method: "POST", body: text, signal: ctl.signal,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Title": (title || "ui").replace(/[^\x20-\x7e]/g, "?") }
-      });
-      clearTimeout(t);
-      if (r.ok) { okBase = base; break; }
-      lastErr = `HTTP ${r.status}`;
-      if (r.status === 429) { lastErr = "通道限流(429)，请等 10 秒再点"; break; }
-    } catch (e) { lastErr = e.name === "AbortError" ? "超时" : String(e.message || e); }
-    await sleep(200);
-  }
-  if (!okBase) throw new Error("指令发送失败：" + (lastErr || "所有镜像不可用"));
-  return okBase;
+async function mqPublish(text) {
+  if (!MQC || !MQ_OK) throw new Error("通道未连接，正在重连…");
+  const ok = MQC.publish(MQ_CMD, text, { qos: 1, retain: false });
+  if (!ok) throw new Error("发布失败，通道可能已断，请刷新");
+  return true;
 }
 
-async function pollTopic(topic, sinceSec) {
-  const out = [];
-  await Promise.all(MIRRORS.map(async base => {
-    try {
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 7000);
-      const r = await fetch(`${base}/${topic}/json?poll=1&since=${sinceSec}`, { cache: "no-store", signal: ctl.signal });
-      clearTimeout(t);
-      if (!r.ok) return;
-      const txt = await r.text();
-      txt.split("\n").forEach(line => {
-        if (!line.trim()) return;
-        try {
-          const d = JSON.parse(line);
-          if (d && d.event === "message" && d.message) out.push(d);
-        } catch (e) { /* 忽略半截行 */ }
-      });
-    } catch (e) { /* 单镜像失败不影响 */ }
-  }));
-  out.sort((a, b) => (a.time || 0) - (b.time || 0));
-  const seen = new Set(), res = [];
-  for (const d of out) {
-    const k = (d.time || 0) + "|" + d.message.slice(0, 70);
-    if (seen.has(k)) continue;
-    seen.add(k); res.push(d);
-  }
-  return res;
-}
-
-/* ===================== SSE 回执引擎 =====================
-   一条 EventSource 长连接只算 1 次 ntfy 请求，回执到达即触发，
-   彻底取代原来的 700ms × 2 镜像轮询（那是 171 次/分钟，必然 429）。 */
-const WAIT = new Map();      // id -> {resolve, t0}
-let SSE_OPEN = 0;            // 打开的镜像数
-let SSE_LAST = 0;            // 最近一次收到回执的时间
-let SSE_ES = [];
-
-/* ntfy 的 SSE 帧是外层包裹：data 里是 {id,event,title,message:"<真正的回执 JSON>"}
-   所以必须先取出 d.message 再解析一次。 */
-function unwrapRes(ev) {
-  let d;
-  try { d = JSON.parse(ev); } catch (e) { return null; }
-  if (!d) return null;
-  if (d.event === "open" || d.event === "keepalive") return null;
-  if (typeof d.message === "string") {
-    try { return JSON.parse(d.message); } catch (e) { return null; }
-  }
-  return d;
+function mqStatus(cls, txt) {
+  const b = document.getElementById("bLink");
+  if (!b) return;
+  b.className = "badge " + cls;
+  b.innerHTML = '<span class="dot ' + (cls === "on" ? "ok" : cls === "warn" ? "warn" : "bad") + '"></span>' + txt;
 }
 
 function dispatchRes(d) {
   if (!d || !d.id) return;
-  if (d.stage === "accepted") return;          // 早回执，继续等 final
-  SSE_LAST = Date.now();
+  if (d.stage === "accepted") return;
   const w = WAIT.get(d.id);
-  if (!w) return;                              // 没人等（可能是别的标签页发的）
+  if (!w) return;
   WAIT.delete(d.id);
   d._rtt = Date.now() - w.t0;
   w.resolve(d);
 }
 
-function connectSSE(base) {
-  let es;
-  const since = Math.floor(Date.now() / 1000) - 120;
+function mqConnect(url, isAlt) {
   try {
-    es = new EventSource(`${base}/${RES}/sse?since=${since}`);
-  } catch (e) { setTimeout(() => connectSSE(base), 5000); return; }
-  SSE_ES.push(es);
-  es.onopen = () => { SSE_OPEN++; setLink(); };
-  es.onmessage = ev => {
-    const d = unwrapRes(ev.data);
-    if (d) dispatchRes(d);
-  };
-  es.onerror = () => {
-    if (es.readyState === 2) {                 // CLOSED：浏览器不会自动重连，手动重试
-      SSE_OPEN = Math.max(0, SSE_OPEN - 1); setLink();
-      try { es.close(); } catch (e) {}
-      SSE_ES = SSE_ES.filter(x => x !== es);
-      setTimeout(() => connectSSE(base), 4000);
-    }
-  };
-}
-
-function setLink() {
-  const b = document.getElementById("bLink");
-  if (!b) return;
-  if (SSE_OPEN > 0) { b.className = "badge on"; b.innerHTML = '<span class="dot ok"></span>实时通道'; }
-  else { b.className = "badge warn"; b.innerHTML = '<span class="dot warn"></span>兜底轮询'; }
-}
-
-function startSSE() { MIRRORS.forEach(connectSSE); }
-
-/* 兜底：仅当 SSE 全部断开才轮询，间隔 20 秒（2 镜像 ≈ 6 次/分钟，安全） */
-async function fallbackTick() {
-  if (SSE_OPEN > 0) return;
-  if (!WAIT.size) return;
-  const since = Math.floor(Date.now() / 1000) - 90;
-  const msgs = await pollTopic(RES, since);
-  for (const m of msgs) {
-    let d; try { d = JSON.parse(m.message); } catch (e) { continue; }
-    dispatchRes(d);
+    MQC = mqtt.connect(url, {
+      clientId: MQ_CID + (isAlt ? "-b" : ""),
+      clean: true,
+      keepalive: 60,
+      reconnectPeriod: 2000,
+      connectTimeout: 8000,
+      protocolVersion: 4
+    });
+  } catch (e) {
+    mqStatus("err", "连接失败");
+    return;
   }
+  MQC.on("connect", () => {
+    MQ_OK = 1;
+    mqStatus("on", "实时通道");
+    MQC.subscribe(MQ_RES, { qos: 1 });
+  });
+  MQC.on("message", (t, payload) => {
+    if (t !== MQ_RES) return;
+    let d;
+    try { d = JSON.parse(payload.toString()); } catch (e) { return; }
+    dispatchRes(d);
+  });
+  MQC.on("reconnect", () => { MQ_OK = 0; mqStatus("warn", "重连中…"); });
+  MQC.on("close", () => { MQ_OK = 0; mqStatus("warn", "通道断开"); });
+  MQC.on("error", () => { MQ_OK = 0; });
 }
+
+function startSSE() { mqConnect(MQ_URL, false); }
+
+async function fallbackTick() { /* MQTT 自带重连，无需轮询兜底 */ }
 
 /* 核心：发指令 + 等回执。服务端已做幂等，重复 id 不会重复执行。 */
 async function callOnce(action, params, wait) {
@@ -689,7 +630,7 @@ async function callOnce(action, params, wait) {
   const t0 = Date.now();
   const pr = new Promise(resolve => WAIT.set(id, { resolve, t0 }));
   try {
-    await postAll(CMD, JSON.stringify({ k: SECRET, id: id, a: action, p: params || {} }), "ui-" + action);
+    mqPublish(JSON.stringify({ k: MQ_SECRET, id: id, a: action, p: params || {} }));
   } catch (e) {
     WAIT.delete(id);
     throw e;
