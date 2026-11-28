@@ -622,6 +622,18 @@ function mqConnect(url, isAlt) {
 
 function startSSE() { mqConnect(MQ_URL, false); }
 
+/* 等通道就绪，最多等 ms 毫秒；断了会自己重连，这里只做首屏等待 */
+function mqReady(ms) {
+  return new Promise(resolve => {
+    if (MQ_OK) return resolve(true);
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (MQ_OK) { clearInterval(iv); resolve(true); }
+      else if (Date.now() - t0 > ms) { clearInterval(iv); resolve(false); }
+    }, 200);
+  });
+}
+
 async function fallbackTick() { /* MQTT 自带重连，无需轮询兜底 */ }
 
 /* 核心：发指令 + 等回执。服务端已做幂等，重复 id 不会重复执行。 */
@@ -1625,17 +1637,18 @@ async function loadToken() {
   bind();
   renderWelcomeGlobal();
   await loadData();
+  // 先建通道，等连上再发第一条指令
+  startSSE();
+  await mqReady(10000);
   // 首屏就拉一次 state，让开关有正确初值
   try {
-    const d = await call("get_state", {}, { wait: 60000 });
+    const d = await call("get_state", {}, { wait: 30000 });
     applyState(d.state, d.revision);
     renderWelcomeGlobal();
   } catch (e) {
     toast("首次同步失败：" + e.message + "（页面仍可操作）", "warn");
   }
-  // 定时刷新数据
-  startSSE();
-  setInterval(fallbackTick, 20000);
+  // 数据面板每 15 秒刷一次（读 GitHub Pages 上的 data.json，与 MQTT 无关）
   setInterval(() => { if (!document.hidden) loadData(); }, 15000);
   // 聊天 tab 打开时重绘
   setInterval(() => {
