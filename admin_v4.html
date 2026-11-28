@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>🐳 鲸鲸企业控制台 v3</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0f1c;--bg2:#111a2e;--bg3:#18233c;--bg4:#1e2c4a;--line:#22304d;
+  --fg:#e6edf7;--dim:#8ba0c0;--dim2:#5f7391;--acc:#4da3ff;--acc2:#2b7fd4;
+  --ok:#2ecc71;--bad:#ff5f6d;--warn:#ffb02e;--pink:#ff8fc7;--purple:#a67cff;
+}
+body{background:radial-gradient(1200px 600px at 20% -10%,#16233d 0%,var(--bg) 60%);
+  color:var(--fg);font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+a{color:var(--acc);text-decoration:none}
+header{position:sticky;top:0;z-index:30;background:rgba(10,15,28,.92);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);padding:10px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:16px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.badge{font-size:11px;padding:2px 9px;border-radius:99px;background:#1b2742;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.badge.on{background:rgba(46,204,113,.14);border-color:rgba(46,204,113,.45);color:var(--ok)}
+.badge.off{background:rgba(255,95,109,.14);border-color:rgba(255,95,109,.45);color:var(--bad)}
+.badge.warn{background:rgba(255,176,46,.14);border-color:rgba(255,176,46,.45);color:var(--warn)}
+.sp{flex:1}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--bg3);color:var(--fg);
+  padding:6px 12px;transition:.15s}
+button:hover{background:var(--bg4);border-color:#2d4066}
+button:active{transform:translateY(1px)}
+button.pri{background:var(--acc2);border-color:var(--acc2)}
+button.pri:hover{background:var(--acc)}
+button.danger{background:#3a1a22;border-color:#5c2731;color:#ff9aa4}
+button.danger:hover{background:#4d202a}
+button.sm{padding:3px 9px;font-size:12px}
+button.busy{opacity:.6;cursor:progress}
+button.busy::after{content:"…";margin-left:4px}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{font:inherit;background:#0e1728;color:var(--fg);border:1px solid var(--line);
+  border-radius:8px;padding:6px 9px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:vertical;min-height:70px;line-height:1.6}
+label{font-size:12px;color:var(--dim);display:block;margin-bottom:4px}
+nav{display:flex;gap:4px;padding:10px 18px 0;flex-wrap:wrap;border-bottom:1px solid var(--line);
+  background:rgba(10,15,28,.6);position:sticky;top:52px;z-index:25}
+nav button{border:1px solid transparent;background:transparent;color:var(--dim);border-radius:8px 8px 0 0;padding:8px 14px}
+nav button:hover{background:#131e33;color:var(--fg)}
+nav button.on{background:var(--bg2);color:var(--acc);border-color:var(--line);border-bottom-color:var(--bg2);font-weight:600}
+main{padding:16px 18px 60px;max-width:1400px;margin:0 auto}
+.pane{display:none}
+.pane.on{display:block}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card>h3{font-size:13px;font-weight:700;color:var(--acc);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.card>h3 .hint{font-weight:400;color:var(--dim);font-size:11px}
+.grid{display:grid;gap:10px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed #1b2742;font-size:13px}
+.kv:last-child{border-bottom:none}
+.kv b{font-weight:600;color:var(--dim);font-size:12px}
+.kv span{text-align:right;word-break:break-all}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sw{position:relative;display:inline-block;width:44px;height:24px;flex:0 0 auto}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:#2a3752;border-radius:99px;transition:.2s;cursor:pointer}
+.sw i::before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+i{background:var(--ok)}
+.sw input:checked+i::before{transform:translateX(20px)}
+.sw input:disabled+i{opacity:.45;cursor:not-allowed}
+.swline{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:1px solid var(--line);
+  border-radius:10px;background:#0f1829}
+.swline .t{font-size:13px}
+.swline .d{font-size:11px;color:var(--dim);margin-top:1px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #1b2742;vertical-align:middle}
+th{color:var(--dim);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+tr:hover td{background:#0f1829}
+.chatwrap{display:grid;grid-template-columns:300px 1fr;gap:12px;min-height:520px}
+@media(max-width:860px){.chatwrap{grid-template-columns:1fr}}
+.slist{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:auto;max-height:640px}
+.sitem{padding:9px 12px;border-bottom:1px solid #1b2742;cursor:pointer}
+.sitem:hover{background:#131e33}
+.sitem.on{background:#16233c;border-left:3px solid var(--acc)}
+.sitem .n{font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.sitem .m{font-size:11px;color:var(--dim);display:flex;gap:8px;margin-top:2px}
+.sitem .p{font-size:11px;color:#6f83a3;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bubbles{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:560px}
+.bub{max-width:74%;margin:8px 0;padding:8px 12px;border-radius:12px;background:#16233c;border:1px solid #1e2c4a;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.bub.me{margin-left:auto;background:#1d3357;border-color:#27436e}
+.bub .who{font-size:10px;color:var(--dim);margin-bottom:3px}
+.bub.sys{max-width:100%;margin:8px auto;text-align:center;background:transparent;border:1px dashed #2a3752;color:var(--dim);font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:5px;background:#16233c;border:1px solid var(--line);
+  border-radius:99px;padding:3px 10px;font-size:12px;margin:3px 4px 0 0}
+.chip b{color:var(--acc);cursor:pointer;font-weight:700}
+.chip.add{cursor:pointer;border-style:dashed;color:var(--dim)}
+.toast{position:fixed;right:18px;bottom:18px;z-index:99;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.tst{background:#16233c;border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:8px;
+  padding:9px 14px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:380px;animation:in .18s ease}
+.tst.err{border-left-color:var(--bad)}
+.tst.warn{border-left-color:var(--warn)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+pre{background:#0b1220;border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow:auto;
+  font:12px/1.6 ui-monospace,Consolas,monospace;color:#a9c0e0;max-height:340px}
+.mono{font-family:ui-monospace,Consolas,monospace}
+.muted{color:var(--dim);font-size:12px}
+.bar{height:7px;background:#16233c;border-radius:99px;overflow:hidden;margin-top:4px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc));border-radius:99px}
+.qrbox{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.qrframe{background:#fff;padding:12px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.qrframe img{display:block;width:280px;height:280px;image-rendering:pixelated}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:6px}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px rgba(46,204,113,.8)}
+.dot.bad{background:var(--bad)}
+.dot.warn{background:var(--warn)}
+.tabs2{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tabs2 button{padding:4px 12px;font-size:12px;border-radius:99px}
+.tabs2 button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.three{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.three button{border:none;border-radius:0;padding:4px 10px;font-size:12px;background:#0f1829;color:var(--dim)}
+.three button.on{background:var(--acc2);color:#fff}
+.three button.on.off{background:#5c2731}
+.three button.on.inherit{background:#3a3350}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐳 鲸鲸企业控制台</h1>
+  <span class="badge" id="bOnline"><span class="dot"></span>连接中</span>
+  <span class="badge" id="bRev">rev -</span>
+  <span class="badge" id="bPend" style="display:none">操作中…</span>
+  <div class="sp"></div>
+  <span class="badge" id="bBuilt">数据 -</span>
+  <button class="sm" id="btnRefresh">↻ 刷新</button>
+</header>
+
+<nav id="nav">
+  <button data-tab="dash" class="on">总览</button>
+  <button data-tab="switch">开关控制</button>
+  <button data-tab="welcome">欢迎语</button>
+  <button data-tab="rule">回复规则</button>
+  <button data-tab="chat">聊天记录</button>
+  <button data-tab="mem">记忆库</button>
+  <button data-tab="group">群管理</button>
+  <button data-tab="token">Token 统计</button>
+  <button data-tab="qr">扫码登录</button>
+  <button data-tab="tools">操作台</button>
+  <button data-tab="sys">系统</button>
+</nav>
+
+<main>
+  <!-- ============ 总览 ============ -->
+  <section class="pane on" id="pane-dash">
+    <div class="card">
+      <h3>账号状态 <span class="hint">来自 data.json，15 秒推送一次</span></h3>
+      <div class="grid g4" id="dashKv"></div>
+    </div>
+    <div class="card">
+      <h3>24 小时活跃度 <span class="hint">按小时聚合消息数</span></h3>
+      <div id="dashHours" class="muted">暂无数据</div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>消息分布</h3>
+        <div id="dashRoles"></div>
+      </div>
+      <div class="card">
+        <h3>在线群 <span class="hint">按人数排序</span></h3>
+        <div id="dashGroups" class="muted">暂无数据</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>快捷操作</h3>
+      <div class="row">
+        <button class="pri" id="qkPing">探活</button>
+        <button id="qkPush">立即推送数据</button>
+        <button id="qkRestart">重启 AstrBot</button>
+        <button class="danger" id="qkRestartNc">重启 NapCat</button>
+      </div>
+      <p class="muted" style="margin-top:8px">重启 AstrBot 约需 6~10 秒，期间机器人不回复；重启 NapCat 会掉线需重新扫码。</p>
+    </div>
+  </section>
+
+  <!-- ============ 开关控制 ============ -->
+  <section class="pane" id="pane-switch">
+    <div class="card">
+      <h3>核心总开关</h3>
+      <div class="grid g2" id="swCore"></div>
+    </div>
+    <div class="card">
+      <h3>功能模块</h3>
+      <div class="grid g2" id="swMods"></div>
+    </div>
+    <div class="card">
+      <h3>危险操作 <span class="hint">全部二次确认</span></h3>
+      <div class="row">
+        <button id="swPush">立即推送数据</button>
+        <button id="swFlush">清空 daemon 日志</button>
+        <button class="danger" id="swClear">清空 LLM 上下文</button>
+        <button class="danger" id="swAstr">重启 AstrBot</button>
+        <button class="danger" id="swNc">重启 NapCat</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 欢迎语 ============ -->
+  <section class="pane" id="pane-welcome">
+    <div class="card">
+      <h3>全局默认欢迎语 <span class="hint">没有单独设置的群都用这一条</span></h3>
+      <div class="swline" style="margin-bottom:10px">
+        <div><div class="t">启用全局欢迎</div><div class="d">关闭后所有「继承全局」的群都不再欢迎新人</div></div>
+        <label class="sw"><input type="checkbox" id="wgEnabled"><i></i></label>
+      </div>
+      <label>模板内容（支持变量，点下方标签插入）</label>
+      <textarea id="wgText" rows="4" placeholder="欢迎 {nickname}（{qq}）加入「{group_name}」～我是 {bot_name}，随时可以找我聊天/斗图"></textarea>
+      <div id="wgVars" style="margin:8px 0 12px"></div>
+      <div class="grid g3">
+        <div><label>最大长度</label><input type="number" id="wgMax" min="20" max="500" value="300"></div>
+        <div><label>模拟昵称</label><input id="wpNick" value="小明"></div>
+        <div><label>模拟 QQ</label><input id="wpQq" value="10001"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="pri" id="wgSave">保存全局</button>
+        <button id="wgPreview">预览效果</button>
+      </div>
+      <pre id="wgOut" style="margin-top:12px;display:none"></pre>
+    </div>
+
+    <div class="card">
+      <h3>按群自定义 <span class="hint">「继承」= 用全局；「开/关」= 覆盖是否欢迎；文本框留空 = 用全局文案</span></h3>
+      <div class="row" style="margin-bottom:10px">
+        <input id="wSearch" placeholder="搜索群名或群号" style="max-width:260px">
+        <button class="sm" id="wReload">↻ 重新加载群</button>
+      </div>
+      <div style="overflow:auto">
+        <table id="wTable">
+          <thead><tr><th style="width:200px">群</th><th style="width:190px">欢迎开关</th><th>自定义文案</th><th style="width:120px">操作</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 回复规则 ============ -->
+  <section class="pane" id="pane-rule">
+    <div class="card">
+      <h3>唤醒名字 <span class="hint">群里说到这些词就会理你</span></h3>
+      <div id="ruleWords"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="ruleWordNew" placeholder="加一个名字，如 鲸宝" style="max-width:220px">
+        <button class="sm" id="ruleWordAdd">添加</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>频率与节奏</h3>
+      <div class="grid g4">
+        <div><label>同人冷却（秒）</label><input type="number" id="ruleCool" min="0" max="3600"></div>
+        <div><label>每分钟最多回复</label><input type="number" id="rulePerMin" min="1" max="120"></div>
+        <div><label>回复概率 0~1</label><input type="number" id="ruleChance" step="0.05" min="0" max="1"></div>
+        <div><label>自言自语最短（秒）</label><input type="number" id="ruleIdleMin" min="60"></div>
+        <div><label>自言自语最长（秒）</label><input type="number" id="ruleIdleMax" min="60"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="pri" id="ruleSave">保存规则</button>
+        <button id="ruleFixRate">一键改为「丢弃」限流</button>
+      </div>
+      <p class="muted" style="margin-top:8px">「丢弃」限流：超频直接不回，而不是排队堆积 —— 之前「越 @ 越延迟」就是 stall 排队导致。</p>
+    </div>
+    <div class="card">
+      <h3>人设补充 <span class="hint">追加到 system prompt 末尾</span></h3>
+      <textarea id="ruleNote" rows="4" placeholder="例如：最近迷上了海底捞的虾滑，说话偶尔带点馋"></textarea>
+      <div class="row" style="margin-top:10px"><button class="pri" id="ruleNoteSave">保存人设补充</button></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>黑名单 <span class="hint">这些 QQ 一律不理</span></h3>
+        <div id="ruleBlack"></div>
+        <div class="row" style="margin-top:10px">
+          <input id="ruleBlackNew" placeholder="QQ 号" style="max-width:200px">
+          <button class="sm" id="ruleBlackAdd">加入</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>白名单 <span class="hint">非空时只理名单内的 QQ</span></h3>
+        <div id="ruleWhite"></div>
+        <div class="row" style="margin-top:10px">
+          <input id="ruleWhiteNew" placeholder="QQ 号" style="max-width:200px">
+          <button class="sm" id="ruleWhiteAdd">加入</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 聊天记录 ============ -->
+  <section class="pane" id="pane-chat">
+    <div class="chatwrap">
+      <div>
+        <input id="chatSearch" placeholder="搜索昵称 / QQ / 群号" style="margin-bottom:8px">
+        <div class="slist" id="chatList"></div>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:10px;padding:10px 14px">
+          <div class="row">
+            <b id="chatTitle" class="muted">选择左侧会话</b>
+            <div class="sp"></div>
+            <span class="badge" id="chatMeta"></span>
+          </div>
+        </div>
+        <div class="bubbles" id="chatBubbles"><p class="muted">尚未选择会话</p></div>
+        <div class="row" style="margin-top:10px">
+          <input id="chatInput" placeholder="以鲸鲸身份发一条消息…">
+          <button class="pri" id="chatSend">发送</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 记忆库 ============ -->
+  <section class="pane" id="pane-mem">
+    <div class="card">
+      <h3>统计 <span class="hint">鲸鲸的长期记忆（SQLite）</span></h3>
+      <div class="grid g4" id="memStat"></div>
+      <div id="memByGroup" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h3>检索与操作</h3>
+      <div class="row" style="margin-bottom:10px">
+        <select id="memGid" style="max-width:280px"><option value="">全部群</option></select>
+        <input id="memKw" placeholder="关键词（内容模糊匹配）" style="max-width:260px">
+        <select id="memLimit" style="max-width:120px">
+          <option value="50">50 条</option>
+          <option value="100" selected>100 条</option>
+          <option value="200">200 条</option>
+          <option value="500">500 条</option>
+        </select>
+        <button class="pri" id="memLoad">查询</button>
+        <button id="memSelAll">全选/反选</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="danger" id="memDelSel">删除勾选</button>
+        <button class="danger" id="memDelKw">按关键词删除</button>
+        <button class="danger" id="memDelGid">清空该群记忆</button>
+      </div>
+      <div style="overflow:auto"><table id="memTable">
+        <thead><tr>
+          <th style="width:36px"><input type="checkbox" id="memChkAll" style="width:auto"></th>
+          <th style="width:56px">#</th><th style="width:110px">时间</th>
+          <th style="width:120px">群</th><th style="width:150px">说的人</th>
+          <th>内容</th><th style="width:70px">操作</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="muted" id="memEmpty" style="margin-top:10px"></p>
+    </div>
+    <div class="card">
+      <h3>手动添加一条 <span class="hint">相当于在群里说「记住 xxx」</span></h3>
+      <div class="grid g3">
+        <div><label>群号</label><input id="memAddGid" placeholder="如 685089915"></div>
+        <div><label>QQ</label><input id="memAddUid" placeholder="如 2722820798"></div>
+        <div><label>昵称</label><input id="memAddNick" placeholder="如 技术团队-清风代理"></div>
+      </div>
+      <div style="margin-top:10px"><label>内容（≤400 字）</label>
+        <textarea id="memAddText" placeholder="例如：主人的猫叫团子"></textarea></div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="memAdd">写入记忆</button></div>
+    </div>
+  </section>
+
+  <!-- ============ 群管理 ============ -->
+  <section class="pane" id="pane-group">
+    <div class="card">
+      <h3>群列表与单群开关 <span class="hint">关掉的群：不回复、不欢迎、不自言自语</span></h3>
+      <div style="overflow:auto"><table id="groupTable">
+        <thead><tr><th>群号</th><th>群名</th><th style="width:120px">人数</th><th style="width:130px">机器人开关</th><th style="width:100px">操作</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <h3>群成员查询</h3>
+      <div class="row">
+        <input id="gidQuery" placeholder="群号" style="max-width:200px">
+        <button class="sm" id="gidGo">查询成员</button>
+      </div>
+      <div style="overflow:auto;margin-top:10px"><table id="memberTable"><thead><tr><th>QQ</th><th>昵称</th><th>群名片</th><th>角色</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <h3>好友列表</h3>
+      <div style="overflow:auto"><table id="friendTable"><thead><tr><th>QQ</th><th>昵称</th><th>备注</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ============ Token ============ -->
+  <section class="pane" id="pane-token">
+    <div class="card">
+      <h3>上下文与压缩 <span class="hint">之前 token 暴涨就是这两个值太大</span></h3>
+      <div class="grid g3">
+        <div><label>保留上下文轮数</label><input type="number" id="ctxMax" min="1" max="50"></div>
+        <div><label>超限丢弃轮数</label><input type="number" id="ctxDeq" min="1" max="50"></div>
+        <div><label>压缩触发轮数</label><input type="number" id="ctxComp" min="1" max="100"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="pri" id="ctxSave">保存并生效（需重启 AstrBot）</button></div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>按模型</h3>
+        <div id="tkModel" class="muted">点右上刷新</div>
+      </div>
+      <div class="card">
+        <h3>按会话</h3>
+        <div id="tkUmo" class="muted">点右上刷新</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>按日期</h3>
+      <div id="tkDay" class="muted">点右上刷新</div>
+    </div>
+    <div class="card">
+      <h3>原始统计</h3>
+      <pre id="tkRaw" style="display:none"></pre>
+      <button class="sm" id="tkLoad">加载统计</button>
+    </div>
+  </section>
+
+  <!-- ============ 扫码登录 ============ -->
+  <section class="pane" id="pane-qr">
+    <div class="card">
+      <h3>实时二维码 <span class="hint">每 2 秒自动换最新码，用手机 QQ 扫一扫（不要用微信）</span></h3>
+      <div class="qrbox">
+        <div class="qrframe"><img id="qrImg" alt="二维码"></div>
+        <div style="flex:1;min-width:260px">
+          <div class="kv"><b>状态</b><span id="qrState">加载中…</span></div>
+          <div class="kv"><b>生成时间</b><span id="qrTs">-</span></div>
+          <div class="kv"><b>刷新次数</b><span id="qrCount">0</span></div>
+          <div class="kv"><b>失败次数</b><span id="qrFail">0</span></div>
+          <div class="kv"><b>解码链接</b><span id="qrUrl" class="mono" style="font-size:11px">-</span></div>
+          <div class="row" style="margin-top:12px">
+            <button class="pri" id="btnQrReload">立即拉最新码</button>
+            <button class="danger" id="btnQrRestart">重启 NapCat 并重扫码</button>
+          </div>
+          <p class="muted" style="margin-top:10px">扫码后约 5 秒内机器人上线；若提示「二维码失效」说明该码已被新一轮替换，点「立即拉最新码」再扫。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 操作台 ============ -->
+  <section class="pane" id="pane-tools">
+    <div class="card">
+      <h3>代发消息</h3>
+      <div class="grid g3">
+        <div><label>目标类型</label><select id="sendType"><option value="group">群</option><option value="private">私聊</option></select></div>
+        <div><label>群号 / QQ</label><input id="sendTo" placeholder="685089915"></div>
+        <div><label>（可选）指定消息 ID 回复</label><input id="sendReply" placeholder="留空即可"></div>
+      </div>
+      <label style="margin-top:10px">内容</label>
+      <textarea id="sendText" rows="3" placeholder="要发的话"></textarea>
+      <div class="row" style="margin-top:10px"><button class="pri" id="sendGo">发送</button></div>
+    </div>
+    <div class="card">
+      <h3>日志查询</h3>
+      <div class="grid g3">
+        <div><label>行数</label><input type="number" id="logN" value="80" min="10" max="500"></div>
+        <div><label>过滤关键字</label><input id="logGrep" placeholder="如 feiyu / Traceback / Login"></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="logGo">查询</button></div>
+      <pre id="logOut" style="margin-top:12px;display:none"></pre>
+    </div>
+    <div class="card">
+      <h3>OneBot 只读调用</h3>
+      <div class="row">
+        <select id="obAct" style="max-width:260px">
+          <option value="get_status">get_status</option>
+          <option value="get_login_info">get_login_info</option>
+          <option value="get_group_list">get_group_list</option>
+          <option value="get_friend_list">get_friend_list</option>
+          <option value="get_version_info">get_version_info</option>
+          <option value="get_group_member_list">get_group_member_list</option>
+        </select>
+        <input id="obParam" placeholder='如 {"group_id":685089915}' style="max-width:320px">
+        <button class="pri" id="obGo">调用</button>
+      </div>
+      <pre id="obOut" style="margin-top:12px;display:none"></pre>
+    </div>
+    <div class="card">
+      <h3>自定义动作 <span class="hint">高级：直接发 JSON</span></h3>
+      <div class="row">
+        <input id="rawAct" placeholder="动作名，如 get_state" style="max-width:220px">
+        <input id="rawParam" placeholder='参数 JSON，如 {"full":true}' style="max-width:340px">
+        <button id="rawGo">执行</button>
+      </div>
+      <pre id="rawOut" style="margin-top:12px;display:none"></pre>
+    </div>
+  </section>
+
+  <!-- ============ 系统 ============ -->
+  <section class="pane" id="pane-sys">
+    <div class="card">
+      <h3>进程 <span class="hint">来自 get_stats（get_state full 会因体积被裁剪掉）</span></h3>
+      <div id="sysProcs" class="muted">点右上刷新</div>
+    </div>
+    <div class="card">
+      <h3>内存 / 负载</h3>
+      <div id="sysMem" class="muted">-</div>
+    </div>
+    <div class="card">
+      <h3>运行配置快照</h3>
+      <pre id="sysCfg">点右上刷新</pre>
+    </div>
+    <div class="card">
+      <h3>原始状态 JSON</h3>
+      <div class="row" style="margin-bottom:10px">
+        <button class="sm pri" id="sysLoadFull">加载完整状态</button>
+        <button class="sm" id="sysLoadStats">只刷进程/内存</button>
+      </div>
+      <pre id="sysRaw" style="display:none"></pre>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ===================== 常量 ===================== */
+const MIRRORS = ["https://ntfy.envs.net", "https://ntfy.mzte.de"];
+const CMD = "feiyu26ctrl", RES = "feiyu26ctrlres", SECRET = "fy9x2KpQ7mZt-ctrl";
+const DATA_URL = "data.json";
+const QR_SRC = "https://api.github.com/repos/541885201314/feiyu-qr/contents/qr.txt";
+const QR_BAK = [
+  "https://gh-proxy.com/https://raw.githubusercontent.com/541885201314/feiyu-qr/main/qr.txt",
+  "https://ghfast.top/https://raw.githubusercontent.com/541885201314/feiyu-qr/main/qr.txt"
+];
+const WELCOME_VARS = ["nickname", "qq", "group_name", "group_id", "bot_name"];
+const NAME_HINT = { nickname: "新人昵称", qq: "新人 QQ", group_name: "群名", group_id: "群号", bot_name: "机器人昵称" };
+
+/* ===================== 小工具 ===================== */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtT = ts => { if (!ts) return "-"; const d = new Date(ts > 1e12 ? ts : ts * 1000); const p = n => String(n).padStart(2, "0"); return `${d.getMonth() + 1}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+const ago = ts => { if (!ts) return "-"; const s = Date.now() / 1000 - (ts > 1e12 ? ts / 1000 : ts); if (s < 60) return Math.round(s) + " 秒前"; if (s < 3600) return Math.round(s / 60) + " 分钟前"; return Math.round(s / 3600) + " 小时前"; };
+const num = n => (n == null ? "-" : Number(n).toLocaleString("en-US"));
+
+function toast(msg, kind) {
+  const d = document.createElement("div");
+  d.className = "tst" + (kind === "err" ? " err" : kind === "warn" ? " warn" : "");
+  d.textContent = msg;
+  $("#toast").appendChild(d);
+  setTimeout(() => { d.style.opacity = "0"; d.style.transition = "opacity .3s"; setTimeout(() => d.remove(), 320); }, kind === "err" ? 6000 : 3200);
+}
+
+/* ===================== 通道 ===================== */
+function pend(delta) {
+  pendingCount = Math.max(0, pendingCount + delta);
+  const b = $("#bPend");
+  b.style.display = pendingCount ? "" : "none";
+  if (pendingCount) b.textContent = `操作中… ${pendingCount}`;
+}
+let pendingCount = 0;
+
+async function postAll(topic, text, title) {
+  let okBase = null, lastErr = "";
+  for (const base of MIRRORS) {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 8000);
+        const r = await fetch(base + "/" + topic, {
+          method: "POST", body: text, signal: ctl.signal,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Title": (title || "ui").replace(/[^\x20-\x7e]/g, "?") }
+        });
+        clearTimeout(t);
+        if (r.ok) { okBase = base; break; }
+        lastErr = `HTTP ${r.status}`;
+      } catch (e) { lastErr = e.name === "AbortError" ? "超时" : String(e.message || e); }
+      await sleep(300 + i * 400);
+    }
+    if (okBase) break;
+  }
+  if (!okBase) throw new Error("指令发送失败：" + (lastErr || "所有镜像不可用"));
+  return okBase;
+}
+
+async function pollTopic(topic, sinceSec) {
+  const out = [];
+  await Promise.all(MIRRORS.map(async base => {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 7000);
+      const r = await fetch(`${base}/${topic}/json?poll=1&since=${sinceSec}`, { cache: "no-store", signal: ctl.signal });
+      clearTimeout(t);
+      if (!r.ok) return;
+      const txt = await r.text();
+      txt.split("\n").forEach(line => {
+        if (!line.trim()) return;
+        try {
+          const d = JSON.parse(line);
+          if (d && d.event === "message" && d.message) out.push(d);
+        } catch (e) { /* 忽略半截行 */ }
+      });
+    } catch (e) { /* 单镜像失败不影响 */ }
+  }));
+  out.sort((a, b) => (a.time || 0) - (b.time || 0));
+  const seen = new Set(), res = [];
+  for (const d of out) {
+    const k = (d.time || 0) + "|" + d.message.slice(0, 70);
+    if (seen.has(k)) continue;
+    seen.add(k); res.push(d);
+  }
+  return res;
+}
+
+/* 核心：发指令 + 等回执。服务端已做幂等，重复 id 不会重复执行。 */
+async function callOnce(action, params, wait) {
+  const id = "u" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+  const t0 = Date.now();
+  await postAll(CMD, JSON.stringify({ k: SECRET, id: id, a: action, p: params || {} }), "ui-" + action);
+  while (Date.now() - t0 < wait) {
+    const msgs = await pollTopic(RES, Math.floor(t0 / 1000) - 3);
+    for (const m of msgs) {
+      let d;
+      try { d = JSON.parse(m.message); } catch (e) { continue; }
+      if (!d || d.id !== id) continue;
+      if (d.stage === "accepted") continue;      // 服务端的早回执，继续等 final
+      d._rtt = Date.now() - t0;
+      return d;
+    }
+    await sleep(700);
+  }
+  throw new Error(`超时：后台 ${Math.round(wait / 1000)} 秒内没回应（指令可能已生效，点右上刷新看看）`);
+}
+
+async function call(action, params, opt) {
+  opt = opt || {};
+  const wait = opt.wait || 45000;
+  pend(1);
+  try {
+    let d = await callOnce(action, params, wait);
+    // revision 冲突：自动跟上最新 revision 重试一次
+    if (d.ok === false && d.err === "revision_conflict" && d.revision != null) {
+      REV = d.revision; $("#bRev").textContent = "rev " + d.revision;
+      const p2 = Object.assign({}, params || {}, { if_revision: d.revision });
+      d = await callOnce(action, p2, wait);
+    }
+    if (d.ok === false) throw new Error(d.err || d.error || "操作失败");
+    if (d.state && d.revision != null) applyState(d.state, d.revision);
+    return d;
+  } finally { pend(-1); }
+}
+
+/* 带按钮忙碌态的包装 */
+async function run(btn, action, params, after) {
+  if (btn && btn.disabled) return null;
+  if (btn) { btn.disabled = true; btn.classList.add("busy"); }
+  try {
+    const d = await call(action, params);
+    if (after) after(d);
+    return d;
+  } catch (e) {
+    toast(e.message, "err");
+    return null;
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove("busy"); }
+  }
+}
+
+/* ===================== 状态 ===================== */
+let DATA = null;      // data.json
+let ST = null;        // state
+let REV = 0;
+let GROUPS = [];      // OneBot group list
+let FRIENDS = [];
+let CUR_UMO = "";
+let MSGS = [];
+
+/* ===================== 加载 data.json ===================== */
+async function loadData() {
+  try {
+    const r = await fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    DATA = await r.json();
+    renderDash();
+    $("#bBuilt").textContent = "数据 " + (DATA.built || "-");
+    const online = !!(DATA.stat && (DATA.stat.online || (DATA.stat.status && DATA.stat.status.online)));
+    const b = $("#bOnline");
+    b.className = "badge " + (online ? "on" : "off");
+    b.innerHTML = `<span class="dot ${online ? "ok" : "bad"}"></span>${online ? "在线" : "离线"}`;
+  } catch (e) {
+    const b = $("#bOnline");
+    b.className = "badge warn";
+    b.innerHTML = `<span class="dot warn"></span>数据读取失败`;
+  }
+}
+
+/* ===================== 总览 ===================== */
+function renderDash() {
+  const d = DATA || {};
+  const st = d.stat || {};
+  const lg = st.login || {};
+  const msgBy = d.msgs || [];
+  const roles = {}, hours = new Array(24).fill(0);
+  const now = Date.now() / 1000;
+  msgBy.forEach(m => {
+    roles[m.role] = (roles[m.role] || 0) + 1;
+    const t = m.ts > 1e12 ? m.ts / 1000 : m.ts;
+    const diff = now - t;
+    if (diff < 86400) { const h = new Date(t * 1000).getHours(); hours[h]++; }
+  });
+  const roleName = { user: "用户", bot: "鲸鲸", join: "入群", idle: "自言自语" };
+
+  $("#dashKv").innerHTML = [
+    ["昵称", lg.nickname || "-"],
+    ["QQ", lg.user_id || "-"],
+    ["在线", st.online ? "✅ 是" : "❌ 否"],
+    ["会话数", num((d.sessions || []).length)],
+    ["消息条数", num(msgBy.length)],
+    ["群数量", num((d.groups || []).length)],
+    ["好友数", num((d.friends || []).length)],
+    ["数据时间", d.built || "-"]
+  ].map(([k, v]) => `<div class="kv"><b>${k}</b><span>${esc(v)}</span></div>`).join("");
+
+  const maxH = Math.max(1, ...hours);
+  $("#dashHours").innerHTML = hours.map((v, i) =>
+    `<div style="display:flex;align-items:center;gap:8px;margin:2px 0">
+      <span class="muted mono" style="width:44px">${String(i).padStart(2, "0")}:00</span>
+      <div class="bar" style="flex:1"><i style="width:${(v / maxH * 100).toFixed(1)}%"></i></div>
+      <span class="muted mono" style="width:34px;text-align:right">${v}</span>
+    </div>`).join("") || '<span class="muted">暂无数据</span>';
+
+  $("#dashRoles").innerHTML = Object.keys(roles).length
+    ? Object.entries(roles).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `<div class="kv"><b>${roleName[k] || k}</b><span>${num(v)} 条</span></div>`).join("")
+    : '<span class="muted">暂无数据</span>';
+
+  const gs = (d.groups || []).slice().sort((a, b) => (b.member_count || 0) - (a.member_count || 0)).slice(0, 12);
+  $("#dashGroups").innerHTML = gs.length
+    ? gs.map(g => `<div class="kv"><b>${esc(g.group_name || g.group_id)}</b><span>${num(g.member_count)} 人</span></div>`).join("")
+    : '<span class="muted">暂无数据</span>';
+}
+
+/* ===================== 开关控制 ===================== */
+const CORE_SW = [
+  ["master", "总开关", "关掉后机器人完全静默（连欢迎都不发）"],
+  ["group_enabled", "群聊总开关", "关掉后所有群都不理"],
+  ["private_enabled", "私聊开关", "当前按你之前的要求是关闭的"],
+];
+const MOD_SW = [
+  ["welcome", "新人欢迎", "有人入群时 @ 他并发表情包"],
+  ["idle_talk", "自言自语", "群里没人理时偶尔冒一句（低频）"],
+  ["sticker_auto", "自动配表情包", "回复后按情绪追加一张图"],
+  ["meme", "斗图指令", "/斗图 文字 生成图片"],
+  ["memory", "长期记忆", "/记住 /回顾 /忘掉"],
+];
+
+function renderSwitch() {
+  const s = ST || {};
+  const mk = (arr, box) => {
+    $(box).innerHTML = arr.map(([k, t, d]) => `
+      <div class="swline">
+        <div><div class="t">${t}</div><div class="d">${d}</div></div>
+        <label class="sw"><input type="checkbox" data-sw="${k}" ${s[k] ? "checked" : ""}><i></i></label>
+      </div>`).join("");
+    Array.from($(box).querySelectorAll("input[data-sw]")).forEach(inp => {
+      inp.addEventListener("change", async () => {
+        const key = inp.dataset.sw;
+        const val = inp.checked;
+        inp.disabled = true;
+        try {
+          await setFields({ [key]: val });
+          toast(`${KEYNAME(key)} 已${val ? "开启" : "关闭"}`);
+        } catch (e) {
+          inp.checked = !val;
+          toast(e.message, "err");
+        } finally { inp.disabled = false; }
+      });
+    });
+  };
+  mk(CORE_SW, "#swCore");
+  mk(MOD_SW, "#swMods");
+}
+const KEYNAME = k => ({ master: "总开关", group_enabled: "群聊总开关", private_enabled: "私聊开关", welcome: "新人欢迎", idle_talk: "自言自语", sticker_auto: "自动配表情包", meme: "斗图", memory: "长期记忆" }[k] || k);
+
+function applyState(s, rev) {
+  if (!s) return;
+  ST = s;
+  if (rev != null) { REV = rev; $("#bRev").textContent = "rev " + rev; }
+  renderSwitch();
+  renderRule();
+  renderGroupTable();
+  renderWelcomeTable();
+  renderSys();
+}
+
+/* 服务端 validate_patch_path 只放行 welcome_config / groups.<gid>[.welcome]；
+   其余标量字段用 set（扁平 key 直写）更稳。 */
+async function setFields(obj, label) {
+  return call("set", Object.assign({ if_revision: REV }, obj), { wait: 60000 });
+}
+
+/* ===================== 欢迎语 ===================== */
+function renderWelcomeGlobal() {
+  const s = ST || {};
+  const wc = s.welcome_config || {};
+  const def = wc.default || {};
+  const on = $("#wgEnabled");
+  if (on) on.checked = def.enabled !== false;
+  const ta = $("#wgText");
+  if (ta && document.activeElement !== ta) ta.value = def.text != null ? def.text : "";
+  const mx = $("#wgMax");
+  if (mx && document.activeElement !== mx) mx.value = wc.max_length || 300;
+  const vb = $("#wgVars");
+  if (vb) vb.innerHTML = WELCOME_VARS.map(v => `<span class="chip" data-var="${v}">{${v}} <span class="muted">${NAME_HINT[v]}</span></span>`).join("");
+  Array.from(document.querySelectorAll("#wgVars .chip")).forEach(c => {
+    c.addEventListener("click", () => {
+      const tok = "{" + c.dataset.var + "}";
+      const t = $("#wgText");
+      const p = t.selectionStart || t.value.length;
+      t.value = t.value.slice(0, p) + tok + t.value.slice(p);
+      t.focus();
+      t.selectionStart = t.selectionEnd = p + tok.length;
+    });
+  });
+}
+
+function groupName(gid) {
+  const g = GROUPS.find(x => String(x.group_id) === String(gid));
+  if (g) return g.group_name || gid;
+  const dg = ((DATA || {}).groups || []).find(x => String(x.group_id) === String(gid));
+  return dg ? (dg.group_name || gid) : gid;
+}
+
+function renderWelcomeTable() {
+  const tb = $("#wTable tbody");
+  if (!tb) return;
+  const s = ST || {};
+  const over = s.groups || {};
+  const ids = new Set();
+  GROUPS.forEach(g => ids.add(String(g.group_id)));
+  ((DATA || {}).groups || []).forEach(g => ids.add(String(g.group_id)));
+  Object.keys(over).forEach(g => ids.add(g));
+  const list = Array.from(ids).sort((a, b) => a.localeCompare(b));
+  const kw = ($("#wSearch") && $("#wSearch").value || "").trim().toLowerCase();
+  const rows = list.filter(gid => {
+    if (!kw) return true;
+    return gid.includes(kw) || groupName(gid).toLowerCase().includes(kw);
+  });
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">没有匹配的群</td></tr>'; return; }
+  tb.innerHTML = rows.map(gid => {
+    const g = over[gid] || {};
+    const w = g.welcome || {};
+    const state = w.enabled === true ? "on" : (w.enabled === false ? "off" : "inherit");
+    const txt = w.text || "";
+    return `<tr data-gid="${gid}">
+      <td><div style="font-weight:600">${esc(groupName(gid))}</div><div class="muted mono">${gid}</div></td>
+      <td><div class="three" data-three="${gid}">
+        <button data-v="inherit" class="${state === "inherit" ? "on inherit" : ""}">继承</button>
+        <button data-v="on" class="${state === "on" ? "on" : ""}">开</button>
+        <button data-v="off" class="${state === "off" ? "on off" : ""}">关</button>
+      </div></td>
+      <td><input data-wtext="${gid}" value="${esc(txt)}" placeholder="留空 = 用全局文案"></td>
+      <td><div class="row">
+        <button class="sm pri" data-wsave="${gid}">保存</button>
+        <button class="sm" data-wprev="${gid}">预览</button>
+      </div></td>
+    </tr>`;
+  }).join("");
+
+  Array.from(tb.querySelectorAll("[data-three]")).forEach(box => {
+    const gid = box.dataset.three;
+    Array.from(box.querySelectorAll("button")).forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const v = btn.dataset.v;
+        const enabled = v === "inherit" ? null : (v === "on");
+        btn.disabled = true;
+        try {
+          const d = await call("patch", {
+            path: `groups.${gid}.welcome`,
+            changes: { enabled: enabled },
+            if_revision: REV
+          });
+          applyState(d.state, d.revision);
+          toast(v === "inherit" ? "已改为继承全局" : `该群欢迎已${enabled ? "开启" : "关闭"}`);
+        } catch (e) { toast(e.message, "err"); }
+        finally { btn.disabled = false; }
+      });
+    });
+  });
+
+  Array.from(tb.querySelectorAll("[data-wsave]")).forEach(btn => {
+    const gid = btn.dataset.wsave;
+    btn.addEventListener("click", async () => {
+      const inp = tb.querySelector(`[data-wtext="${gid}"]`);
+      const text = inp.value.trim();
+      btn.disabled = true; btn.classList.add("busy");
+      try {
+        const d = await call("patch", {
+          path: `groups.${gid}.welcome`,
+          changes: { text: text || null },
+          if_revision: REV
+        });
+        applyState(d.state, d.revision);
+        toast(text ? "该群专属欢迎语已保存" : "已清空，恢复用全局文案");
+      } catch (e) { toast(e.message, "err"); }
+      finally { btn.disabled = false; btn.classList.remove("busy"); }
+    });
+  });
+
+  Array.from(tb.querySelectorAll("[data-wprev]")).forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const gid = btn.dataset.wprev;
+      await doPreview(gid);
+    });
+  });
+}
+
+async function doPreview(gid) {
+  const out = $("#wgOut");
+  out.style.display = "block";
+  out.textContent = "预览中…";
+  const params = { nickname: $("#wpNick").value || "小明", qq: $("#wpQq").value || "10001" };
+  if (gid) {
+    params.group_id = gid;
+    params.group_name = groupName(gid);
+  } else {
+    params.group_name = "示例群";
+    const draft = { enabled: $("#wgEnabled").checked, text: $("#wgText").value, max_length: Number($("#wgMax").value) || 300 };
+    params.draft = { welcome_config: { default: { enabled: draft.enabled, text: draft.text }, max_length: draft.max_length } };
+  }
+  try {
+    const d = await call("welcome_preview", params, { wait: 60000 });
+    const lines = [];
+    lines.push("启用：" + (d.enabled ? "✅ 是" : "❌ 否"));
+    if (d.source) lines.push("来源：" + JSON.stringify(d.source));
+    lines.push("长度：" + (d.length == null ? "-" : d.length) + " / 上限 " + (d.max_length || "-") + (d.truncated ? "（已截断）" : ""));
+    if (d.warnings && d.warnings.length) lines.push("告警：" + d.warnings.join("; "));
+    lines.push("");
+    lines.push("—— 实际发出的文字 ——");
+    lines.push(d.text || d.effective || "(空)");
+    out.textContent = lines.join("\n");
+  } catch (e) {
+    out.textContent = "预览失败：" + e.message;
+  }
+}
+
+/* ===================== 回复规则 ===================== */
+function renderRule() {
+  const s = ST || {};
+  const box = $("#ruleWords");
+  if (!box) return;
+  const words = s.name_words || [];
+  box.innerHTML = words.map(w => `<span class="chip">${esc(w)} <b data-delword="${esc(w)}">×</b></span>`).join("") ||
+    '<span class="muted">还没有唤醒名字</span>';
+  Array.from(box.querySelectorAll("[data-delword]")).forEach(b => {
+    b.addEventListener("click", async () => {
+      const w = b.dataset.delword;
+      const next = (ST.name_words || []).filter(x => x !== w);
+      const d = await run(b, "set", { name_words: next, if_revision: REV });
+      if (d) toast("已删除「" + w + "」");
+    });
+  });
+  const setV = (id, v) => { const el = $(id); if (el && document.activeElement !== el) el.value = v == null ? "" : v; };
+  setV("#ruleCool", s.cooldown_sec);
+  setV("#rulePerMin", s.max_reply_per_min);
+  setV("#ruleChance", s.reply_chance);
+  setV("#ruleIdleMin", s.idle_gap_min);
+  setV("#ruleIdleMax", s.idle_gap_max);
+  setV("#ruleNote", s.persona_note);
+  const chips = (arr, del) => arr && arr.length
+    ? arr.map(x => `<span class="chip">${esc(x)} <b data-${del}="${esc(x)}">×</b></span>`).join("")
+    : '<span class="muted">（空）</span>';
+  $("#ruleBlack").innerHTML = chips(s.blacklist, "delblack");
+  $("#ruleWhite").innerHTML = chips(s.whitelist, "delwhite");
+  Array.from(document.querySelectorAll("[data-delblack]")).forEach(b => b.addEventListener("click", async () => {
+    const v = b.dataset.delblack;
+    const d = await run(b, "set", { blacklist: (ST.blacklist || []).filter(x => x !== v), if_revision: REV });
+    if (d) toast("已移出黑名单");
+  }));
+  Array.from(document.querySelectorAll("[data-delwhite]")).forEach(b => b.addEventListener("click", async () => {
+    const v = b.dataset.delwhite;
+    const d = await run(b, "set", { whitelist: (ST.whitelist || []).filter(x => x !== v), if_revision: REV });
+    if (d) toast("已移出白名单");
+  }));
+}
+
+/* ===================== 群表格 ===================== */
+function fillMemGidSelect() {
+  const sel = $("#memGid");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部群</option>' + (GROUPS || []).map(g =>
+    `<option value="${esc(g.group_id)}">${esc(g.group_name || g.group_id)}（${g.group_id}）</option>`
+  ).join("");
+  if (cur) sel.value = cur;
+}
+
+function renderGroupTable() {
+  const tb = $("#groupTable tbody");
+  if (!tb) return;
+  const s = ST || {};
+  const over = s.groups || {};
+  const ids = new Set();
+  GROUPS.forEach(g => ids.add(String(g.group_id)));
+  ((DATA || {}).groups || []).forEach(g => ids.add(String(g.group_id)));
+  Object.keys(over).forEach(g => ids.add(g));
+  const list = Array.from(ids);
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">暂无群数据，点右上刷新</td></tr>'; return; }
+  tb.innerHTML = list.map(gid => {
+    const g = GROUPS.find(x => String(x.group_id) === gid) || ((DATA || {}).groups || []).find(x => String(x.group_id) === gid) || {};
+    const enabled = (over[gid] || {}).enabled !== false;
+    return `<tr>
+      <td class="mono">${gid}</td>
+      <td>${esc(g.group_name || "-")}</td>
+      <td>${g.member_count == null ? "-" : num(g.member_count)} / ${g.max_member_count == null ? "-" : num(g.max_member_count)}</td>
+      <td><label class="sw"><input type="checkbox" data-gsw="${gid}" ${enabled ? "checked" : ""}><i></i></label></td>
+      <td><button class="sm" data-gmem="${gid}">成员</button></td>
+    </tr>`;
+  }).join("");
+  Array.from(tb.querySelectorAll("[data-gsw]")).forEach(inp => {
+    inp.addEventListener("change", async () => {
+      const gid = inp.dataset.gsw;
+      const val = inp.checked;
+      inp.disabled = true;
+      try {
+        await setFields({ [`groups.${gid}.enabled`]: val });
+        toast(`群 ${groupName(gid)} 已${val ? "开启" : "关闭"}`);
+      } catch (e) { inp.checked = !val; toast(e.message, "err"); }
+      finally { inp.disabled = false; }
+    });
+  });
+  Array.from(tb.querySelectorAll("[data-gmem]")).forEach(b => {
+    b.addEventListener("click", () => { $("#gidQuery").value = b.dataset.gmem; loadMembers(b.dataset.gmem); });
+  });
+  const ft = $("#friendTable tbody");
+  if (ft) {
+    const fr = FRIENDS.length ? FRIENDS : ((DATA || {}).friends || []);
+    ft.innerHTML = fr.length ? fr.map(f => `<tr><td class="mono">${f.user_id}</td><td>${esc(f.nickname || "")}</td><td>${esc(f.remark || "")}</td></tr>`).join("")
+      : '<tr><td colspan="3" class="muted">暂无好友数据</td></tr>';
+  }
+}
+
+async function loadMembers(gid) {
+  const tb = $("#memberTable tbody");
+  tb.innerHTML = '<tr><td colspan="4" class="muted">查询中…</td></tr>';
+  try {
+    const d = await call("ob", { act: "get_group_member_list", params: { group_id: Number(gid) } }, { wait: 60000 });
+    const arr = d.data || d.result || [];
+    if (!Array.isArray(arr) || !arr.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">没有拿到成员（可能群号不对）</td></tr>'; return; }
+    tb.innerHTML = arr.slice(0, 500).map(m => `<tr><td class="mono">${m.user_id}</td><td>${esc(m.nickname || "")}</td><td>${esc(m.card || "")}</td><td>${esc(m.role || "")}</td></tr>`).join("");
+  } catch (e) {
+    tb.innerHTML = `<tr><td colspan="4" class="muted">失败：${esc(e.message)}</td></tr>`;
+  }
+}
+
+/* ===================== 聊天记录 ===================== */
+function renderChatList() {
+  const d = DATA || {};
+  const kw = ($("#chatSearch").value || "").trim().toLowerCase();
+  const list = (d.sessions || []).filter(s => {
+    if (!kw) return true;
+    return String(s.nick || "").toLowerCase().includes(kw) || String(s.uid || "").includes(kw) || String(s.gid || "").includes(kw);
+  });
+  $("#chatList").innerHTML = list.length ? list.map(s => {
+    const tag = s.type === "private" ? "私聊" : ("群 " + (s.gid || ""));
+    const nm = s.nick || s.uid || "未知";
+    return `<div class="sitem ${s.umo === CUR_UMO ? "on" : ""}" data-umo="${esc(s.umo)}">
+      <div class="n"><span>${esc(nm)}</span><span class="muted">${s.n}</span></div>
+      <div class="m"><span>${esc(tag)}</span><span class="mono">${esc(s.uid || "")}</span><span>${ago(s.last)}</span></div>
+      <div class="p">${esc(s.preview || "")}</div>
+    </div>`;
+  }).join("") : '<p class="muted" style="padding:12px">暂无会话</p>';
+  Array.from(document.querySelectorAll(".sitem")).forEach(el => {
+    el.addEventListener("click", () => { CUR_UMO = el.dataset.umo; renderChatList(); renderBubbles(); });
+  });
+}
+
+function renderBubbles() {
+  const box = $("#chatBubbles");
+  if (!CUR_UMO) { box.innerHTML = '<p class="muted">尚未选择会话</p>'; return; }
+  const msgs = (DATA.msgs || []).filter(m => m.umo === CUR_UMO);
+  const s = (DATA.sessions || []).find(x => x.umo === CUR_UMO) || {};
+  $("#chatTitle").textContent = (s.nick || s.uid || CUR_UMO);
+  $("#chatMeta").textContent = (s.type === "private" ? "私聊" : "群 " + (s.gid || "")) + " · " + msgs.length + " 条";
+  if (!msgs.length) { box.innerHTML = '<p class="muted">这个会话在最近 3000 条里没有记录</p>'; return; }
+  box.innerHTML = msgs.map(m => {
+    if (m.role === "join") return `<div class="bub sys">👋 ${esc(m.nick || m.uid)} 入群</div>`;
+    if (m.role === "idle") return `<div class="bub sys">💭 自言自语：${esc(m.txt)}</div>`;
+    const me = m.role === "bot";
+    return `<div class="bub ${me ? "me" : ""}">
+      <div class="who">${me ? "🐳 鲸鲸" : esc(m.nick || m.uid) + " · " + esc(m.uid || "")} · ${fmtT(m.ts)}</div>
+      ${esc(m.txt)}
+    </div>`;
+  }).join("");
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ===================== 系统 ===================== */
+function renderSysProcs(procs) {
+  const el = $("#sysProcs");
+  if (!el) return;
+  const arr = Array.isArray(procs) ? procs : [];
+  el.innerHTML = arr.length
+    ? arr.map(line => {
+      // 形如 "1615640 3-48:16:02 0.2 1.1 python3 /root/relay/relay_g.py"
+      const parts = String(line).trim().split(/\s+/);
+      const pid = parts[0], etime = parts[1] || "", rest = parts.slice(4).join(" ");
+      return `<div class="kv"><b class="mono">${esc(pid)}</b><span class="mono" style="font-size:11px">${esc(etime)} · ${esc(rest.slice(0, 60))}</span></div>`;
+    }).join("")
+    : '<span class="muted">暂无（点右上刷新或加载完整 state）</span>';
+}
+
+function renderSysMem(mem) {
+  const el = $("#sysMem");
+  if (!el) return;
+  if (!mem) { el.innerHTML = '<span class="muted">暂无（点「加载完整 state」）</span>'; return; }
+  const rows = [];
+  if (mem.raw) rows.push(["free -m", mem.raw.replace(/\n/g, " ⏎ ")]);
+  if (mem.oom_kills != null) rows.push(["OOM 次数", mem.oom_kills]);
+  if (mem.load != null) rows.push(["loadavg", mem.load]);
+  Object.keys(mem).forEach(k => { if (!["raw", "oom_kills", "load"].includes(k)) rows.push([k, JSON.stringify(mem[k])]); });
+  el.innerHTML = rows.map(([k, v]) => `<div class="kv"><b>${esc(k)}</b><span class="mono" style="font-size:11px">${esc(v)}</span></div>`).join("");
+}
+
+function renderSys() {
+  const s = ST || {};
+  if ($("#sysCfg")) {
+    const cfg = s.cfg || ((DATA || {}).stat || {}).cfg || {};
+    $("#sysCfg").textContent = Object.keys(cfg).length ? JSON.stringify(cfg, null, 2) : "（点右上刷新加载配置）";
+  }
+  if ($("#sysProcs")) renderSysProcs(s._procs);
+  if ($("#sysMem")) renderSysMem(s._mem);
+}
+
+/* ===================== 二维码 ===================== */
+let qrLast = null, qrCount = 0, qrFail = 0;
+function parseQrText(t) {
+  const lines = t.split("\n").map(x => x.trim()).filter(Boolean);
+  if (lines.length < 3) throw new Error("qr.txt 格式不对");
+  return { b64: lines[0], ts: lines[1], url: lines[2] };
+}
+async function fetchQr() {
+  let txt = null, err = "";
+  try {
+    const r = await fetch(QR_SRC + "?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const j = await r.json();
+      const raw = atob((j.content || "").replace(/\n/g, ""));
+      // content 是 UTF-8 文本，atob 得到 latin1，需要还原
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      txt = new TextDecoder("utf-8").decode(bytes);
+    } else err = "API " + r.status;
+  } catch (e) { err = e.message; }
+  if (!txt) {
+    for (const u of QR_BAK) {
+      try {
+        const r = await fetch(u + "?t=" + Date.now(), { cache: "no-store" });
+        if (r.ok) { txt = await r.text(); break; }
+      } catch (e) { }
+    }
+  }
+  if (!txt) throw new Error("取码失败：" + err);
+  return parseQrText(txt);
+}
+async function qrTick(force) {
+  try {
+    const q = await fetchQr();
+    if (!force && qrLast && q.b64 === qrLast.b64) {
+      $("#qrState").innerHTML = '<span class="dot ok"></span>码未变化';
+    } else {
+      $("#qrImg").src = "data:image/png;base64," + q.b64;
+      qrLast = q; qrCount++;
+      $("#qrCount").textContent = qrCount;
+      $("#qrState").innerHTML = '<span class="dot ok"></span>已更新';
+      $("#qrTs").textContent = q.ts;
+      $("#qrUrl").textContent = q.url;
+    }
+    $("#qrFail").textContent = qrFail;
+  } catch (e) {
+    qrFail++;
+    $("#qrFail").textContent = qrFail;
+    $("#qrState").innerHTML = '<span class="dot bad"></span>' + esc(e.message);
+  }
+}
+
+/* ===================== 记忆库 ===================== */
+let MEM_ROWS = [];
+
+function memGroupLabel(gid) {
+  const g = (GROUPS || []).find(x => String(x.group_id) === String(gid));
+  if (g) return g.group_name || gid;
+  return gid || "-";
+}
+
+function renderMemStat(d) {
+  const box = $("#memStat");
+  if (!box) return;
+  const total = d.total != null ? d.total : "-";
+  box.innerHTML = `<div><div class="kv"><b>记忆总数</b><span>${num(total)}</span></div></div>`
+    + `<div><div class="kv"><b>本次显示</b><span>${MEM_ROWS.length}</span></div></div>`;
+  const bg = $("#memByGroup");
+  if (bg && d.by_group) {
+    if (!d.by_group.length) { bg.innerHTML = '<span class="muted">还没有任何记忆</span>'; }
+    else {
+      bg.innerHTML = d.by_group.map(g =>
+        `<span class="chip">${esc(memGroupLabel(g.gid))}<b data-gid="${esc(g.gid)}" class="memQuick" title="只看这个群">${num(g.n)}</b></span>`
+      ).join("");
+      $$(".memQuick").forEach(b => b.addEventListener("click", () => {
+        $("#memGid").value = b.dataset.gid; loadMem();
+      }));
+    }
+  }
+}
+
+function renderMemTable() {
+  const tb = $("#memTable tbody");
+  tb.innerHTML = MEM_ROWS.map(r => `<tr>
+    <td><input type="checkbox" class="memChk" value="${r.id}" style="width:auto"></td>
+    <td class="mono">${r.id}</td>
+    <td class="mono">${esc(fmtT(r.ts))}</td>
+    <td title="${esc(r.gid || "")}">${esc(memGroupLabel(r.gid))}</td>
+    <td>${esc(r.nick || r.uid || "-")}</td>
+    <td style="white-space:pre-wrap;word-break:break-word">${esc(r.txt)}</td>
+    <td><button class="sm danger memOne" data-id="${r.id}">删</button></td>
+  </tr>`).join("");
+  $("#memEmpty").textContent = MEM_ROWS.length ? "" : "没有匹配的记忆";
+  $$(".memOne").forEach(b => b.addEventListener("click", async ev => {
+    if (!window.confirm("删除 #" + b.dataset.id + " ？")) return;
+    const d = await run(ev.currentTarget, "mem_del", { ids: [Number(b.dataset.id)] }, {});
+    if (d) { toast("已删除，剩余 " + d.total); loadMem(); }
+  }));
+}
+
+async function loadMem(btn) {
+  if (btn) { btn.disabled = true; btn.classList.add("busy"); }
+  try {
+    const gid = $("#memGid").value || "";
+    const kw = ($("#memKw").value || "").trim();
+    const limit = Number($("#memLimit").value) || 100;
+    const [lst, st] = await Promise.all([
+      call("mem_list", { gid, kw, limit }, { wait: 45000 }),
+      call("mem_stats", {}, { wait: 45000 })
+    ]);
+    MEM_ROWS = lst.rows || [];
+    renderMemTable();
+    renderMemStat({ total: (st && st.total != null) ? st.total : lst.total, by_group: st ? st.by_group : [] });
+  } catch (e) {
+    toast("读取记忆失败：" + e.message, "err");
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove("busy"); }
+  }
+}
+
+/* ===================== 刷新 ===================== */
+async function refreshAll(btn) {
+  if (btn) { btn.disabled = true; btn.classList.add("busy"); }
+  try {
+    const d = await call("get_state", {}, { wait: 60000 });
+    applyState(d.state, d.revision);
+    const g = await call("get_groups", {}, { wait: 90000 });
+    GROUPS = g.groups || [];
+    FRIENDS = g.friends || [];
+    fillMemGidSelect();
+    renderGroupTable();
+    renderWelcomeTable();
+    renderChatList();
+    toast(`已刷新（rev ${d.revision}，往返 ${(d._rtt / 1000).toFixed(1)}s）`);
+  } catch (e) {
+    toast("刷新失败：" + e.message, "err");
+  } finally { await loadData(); if (btn) { btn.disabled = false; btn.classList.remove("busy"); } }
+}
+
+/* ===================== 事件绑定 ===================== */
+function bind() {
+  // 页签
+  $$("#nav button").forEach(b => b.addEventListener("click", () => {
+    $$("#nav button").forEach(x => x.classList.toggle("on", x === b));
+    const name = b.dataset.tab;
+    $$(".pane").forEach(p => p.classList.toggle("on", p.id === "pane-" + name));
+    if (name === "qr") qrTick(true);
+    if (name === "chat") renderChatList();
+    if (name === "welcome") renderWelcomeTable();
+    if (name === "mem") loadMem();
+    if (name === "token") loadToken();
+    if (name === "sys") { if (!(ST && ST._procs)) $("#sysLoadStats").click(); }
+  }));
+  $("#btnRefresh").addEventListener("click", e => refreshAll(e.currentTarget));
+
+  // 总览快捷
+  $("#qkPing").addEventListener("click", async e => {
+    const d = await run(e.currentTarget, "ping", {});
+    if (d) toast(`探活成功，往返 ${(d._rtt / 1000).toFixed(1)} 秒`);
+  });
+  $("#qkPush").addEventListener("click", async e => {
+    const d = await run(e.currentTarget, "ctrl", { action: "push_now" });
+    if (d) { toast("已立即推送 data.json"); setTimeout(loadData, 3000); }
+  });
+  $("#qkRestart").addEventListener("click", () => confirmRestart("AstrBot"));
+  $("#qkRestartNc").addEventListener("click", () => confirmRestart("NapCat"));
+
+  // 危险操作
+  $("#swPush").addEventListener("click", async e => {
+    const d = await run(e.currentTarget, "ctrl", { action: "push_now" });
+    if (d) { toast("已推送"); setTimeout(loadData, 3000); }
+  });
+  $("#swFlush").addEventListener("click", async e => {
+    if (!window.confirm("清空 daemon 日志？")) return;
+    const d = await run(e.currentTarget, "ctrl", { action: "flush_log" });
+    if (d) toast("日志已清空");
+  });
+  $("#swClear").addEventListener("click", async e => {
+    if (!window.confirm("清空 LLM 上下文？下一轮对话将不带历史。")) return;
+    const d = await run(e.currentTarget, "ctrl", { action: "clear_ctx" });
+    if (d) toast("上下文已清空");
+  });
+  $("#swAstr").addEventListener("click", () => confirmRestart("AstrBot"));
+  $("#swNc").addEventListener("click", () => confirmRestart("NapCat"));
+
+  // 欢迎语全局
+  $("#wgSave").addEventListener("click", async e => {
+    const changes = {
+      enabled: $("#wgEnabled").checked,
+      text: $("#wgText").value,
+      max_length: Math.max(20, Math.min(500, Number($("#wgMax").value) || 300))
+    };
+    const d = await run(e.currentTarget, "patch", { path: "welcome_config", changes: { default: { enabled: changes.enabled, text: changes.text }, max_length: changes.max_length }, if_revision: REV });
+    if (d) { applyState(d.state, d.revision); toast("全局欢迎语已保存"); }
+  });
+  $("#wgPreview").addEventListener("click", () => doPreview(null));
+  $("#wReload").addEventListener("click", async e => {
+    const g = await run(e.currentTarget, "get_groups", {}, { wait: 90000 });
+    if (g) { GROUPS = g.groups || []; FRIENDS = g.friends || []; fillMemGidSelect(); renderGroupTable(); renderWelcomeTable(); renderGroupTable(); toast(`已加载 ${GROUPS.length} 个群`); }
+  });
+  $("#wSearch").addEventListener("input", () => renderWelcomeTable());
+
+  // 记忆库
+  $("#memLoad").addEventListener("click", e => loadMem(e.currentTarget));
+  $("#memKw").addEventListener("keydown", e => { if (e.key === "Enter") loadMem($("#memLoad")); });
+  $("#memChkAll").addEventListener("change", e => {
+    $$(".memChk").forEach(c => { c.checked = e.currentTarget.checked; });
+  });
+  $("#memSelAll").addEventListener("click", () => {
+    $$(".memChk").forEach(c => { c.checked = !c.checked; });
+  });
+  $("#memDelSel").addEventListener("click", async e => {
+    const ids = $$(".memChk").filter(c => c.checked).map(c => Number(c.value));
+    if (!ids.length) return toast("先勾选要删的条目", "warn");
+    if (!window.confirm(`删除 ${ids.length} 条记忆？不可恢复。`)) return;
+    const d = await run(e.currentTarget, "mem_del", { ids });
+    if (d) { toast(`已删除 ${d.deleted} 条，剩余 ${d.total}`); loadMem(); }
+  });
+  $("#memDelKw").addEventListener("click", async e => {
+    const kw = ($("#memKw").value || "").trim();
+    if (!kw) return toast("先在关键词框填入要删的内容", "warn");
+    const gid = $("#memGid").value || "";
+    if (!window.confirm(`删除${gid ? "群 " + memGroupLabel(gid) + " 中" : "全部群里"}含「${kw}」的记忆？`)) return;
+    const d = await run(e.currentTarget, "mem_del", { gid, kw });
+    if (d) { toast(`已删除 ${d.deleted} 条，剩余 ${d.total}`); loadMem(); }
+  });
+  $("#memDelGid").addEventListener("click", async e => {
+    const gid = $("#memGid").value || "";
+    if (!gid) return toast("先在上方下拉选中一个群", "warn");
+    if (!window.confirm(`清空「${memGroupLabel(gid)}」的全部记忆？`)) return;
+    const d = await run(e.currentTarget, "mem_del", { gid });
+    if (d) { toast(`已删除 ${d.deleted} 条，剩余 ${d.total}`); loadMem(); }
+  });
+  $("#memAdd").addEventListener("click", async e => {
+    const gid = ($("#memAddGid").value || "").trim();
+    const text = ($("#memAddText").value || "").trim();
+    if (!gid) return toast("群号必填", "warn");
+    if (!text) return toast("内容必填", "warn");
+    const d = await run(e.currentTarget, "mem_add", {
+      gid, text,
+      uid: ($("#memAddUid").value || "").trim(),
+      nick: ($("#memAddNick").value || "").trim()
+    });
+    if (d) { $("#memAddText").value = ""; toast(`已写入 #${d.id}，共 ${d.total} 条`); loadMem(); }
+  });
+
+  // 回复规则
+  $("#ruleWordAdd").addEventListener("click", async e => {
+    const w = ($("#ruleWordNew").value || "").trim();
+    if (!w) return toast("先输入一个名字", "warn");
+    if ((ST.name_words || []).includes(w)) return toast("已经有了", "warn");
+    const next = (ST.name_words || []).concat([w]);
+    const d = await run(e.currentTarget, "set", { name_words: next, if_revision: REV });
+    if (d) { $("#ruleWordNew").value = ""; toast("已添加「" + w + "」"); }
+  });
+  $("#ruleSave").addEventListener("click", async e => {
+    const changes = {
+      cooldown_sec: Math.max(0, Number($("#ruleCool").value) || 0),
+      max_reply_per_min: Math.max(1, Number($("#rulePerMin").value) || 1),
+      reply_chance: Math.max(0, Math.min(1, Number($("#ruleChance").value) || 1)),
+      idle_gap_min: Math.max(60, Number($("#ruleIdleMin").value) || 1800),
+      idle_gap_max: Math.max(60, Number($("#ruleIdleMax").value) || 4800)
+    };
+    if (changes.idle_gap_max < changes.idle_gap_min) { changes.idle_gap_max = changes.idle_gap_min + 60; }
+    const d = await run(e.currentTarget, "set", Object.assign({ if_revision: REV }, changes));
+    if (d) toast("回复规则已保存");
+  });
+  $("#ruleFixRate").addEventListener("click", async e => {
+    const d = await run(e.currentTarget, "cfg", { path: "platform_settings.rate_limit.strategy", value: "discard" });
+    if (d) toast("已设为 discard（丢弃）—— 重启 AstrBot 后完全生效");
+  });
+  $("#ruleNoteSave").addEventListener("click", async e => {
+    const d = await run(e.currentTarget, "set", { persona_note: $("#ruleNote").value, if_revision: REV });
+    if (d) toast("人设补充已保存");
+  });
+  $("#ruleBlackAdd").addEventListener("click", async e => {
+    const v = ($("#ruleBlackNew").value || "").trim();
+    if (!/^\d{5,15}$/.test(v)) return toast("QQ 号格式不对", "warn");
+    const d = await run(e.currentTarget, "set", { blacklist: (ST.blacklist || []).concat([v]), if_revision: REV });
+    if (d) { $("#ruleBlackNew").value = ""; toast("已加入黑名单"); }
+  });
+  $("#ruleWhiteAdd").addEventListener("click", async e => {
+    const v = ($("#ruleWhiteNew").value || "").trim();
+    if (!/^\d{5,15}$/.test(v)) return toast("QQ 号格式不对", "warn");
+    const d = await run(e.currentTarget, "set", { whitelist: (ST.whitelist || []).concat([v]), if_revision: REV });
+    if (d) { $("#ruleWhiteNew").value = ""; toast("已加入白名单"); }
+  });
+
+  // 聊天
+  $("#chatSearch").addEventListener("input", renderChatList);
+  $("#chatSend").addEventListener("click", async e => {
+    const txt = ($("#chatInput").value || "").trim();
+    if (!txt) return toast("先写内容", "warn");
+    if (!CUR_UMO) return toast("先选一个会话", "warn");
+    const s = (DATA.sessions || []).find(x => x.umo === CUR_UMO) || {};
+    const target = s.type === "private" ? ("private:" + (s.uid || "")) : ("group:" + (s.gid || ""));
+    const d = await run(e.currentTarget, "send", { target, text: txt });
+    if (d) { $("#chatInput").value = ""; toast("已发送"); setTimeout(() => { loadData(); }, 2500); }
+  });
+
+  // 群成员
+  $("#gidGo").addEventListener("click", () => {
+    const gid = ($("#gidQuery").value || "").trim();
+    if (!/^\d{5,15}$/.test(gid)) return toast("群号格式不对", "warn");
+    loadMembers(gid);
+  });
+
+  // Token
+  $("#ctxSave").addEventListener("click", async e => {
+    const mx = Math.max(1, Number($("#ctxMax").value) || 6);
+    const dq = Math.max(1, Number($("#ctxDeq").value) || 4);
+    const cp = Math.max(1, Number($("#ctxComp").value) || 8);
+    let ok = 0;
+    for (const [p, v] of [["agent_runner.config.max_context_length", mx], ["agent_runner.config.dequeue_context_length", dq], ["agent_runner.config.compression.max_turns", cp]]) {
+      const d = await run(null, "cfg", { path: p, value: v });
+      if (d) ok++;
+    }
+    toast(ok === 3 ? "已写入，重启 AstrBot 后生效" : `只成功 ${ok}/3`, ok === 3 ? "" : "warn");
+  });
+  $("#tkLoad").addEventListener("click", loadToken);
+
+  // 二维码
+  $("#btnQrReload").addEventListener("click", () => { qrTick(true); toast("已拉取最新二维码"); });
+  $("#btnQrRestart").addEventListener("click", async e => {
+    if (!window.confirm("重启 NapCat 会导致当前登录掉线，必须重新扫码。确定？")) return;
+    const d = await run(e.currentTarget, "ctrl", { action: "restart_napcat" }, { wait: 90000 });
+    if (d) { toast("NapCat 正在重启，约 40 秒后出新码"); setTimeout(() => qrTick(true), 12000); }
+  });
+
+  // 操作台
+  $("#sendGo").addEventListener("click", async e => {
+    const to = ($("#sendTo").value || "").trim();
+    const txt = ($("#sendText").value || "").trim();
+    if (!/^\d{5,15}$/.test(to)) return toast("群号/QQ 格式不对", "warn");
+    if (!txt) return toast("内容不能为空", "warn");
+    const target = $("#sendType").value === "group" ? ("group:" + to) : ("private:" + to);
+    const d = await run(e.currentTarget, "send", { target, text: txt });
+    if (d) toast("已发送：" + JSON.stringify(d.resp || d.result || {}).slice(0, 120));
+  });
+  $("#logGo").addEventListener("click", async e => {
+    const out = $("#logOut"); out.style.display = "block"; out.textContent = "查询中…";
+    try {
+      const d = await call("log", { n: Number($("#logN").value) || 80, grep: ($("#logGrep").value || "").trim() }, { wait: 60000 });
+      out.textContent = d.text || d.log || JSON.stringify(d, null, 2);
+    } catch (err) { out.textContent = "失败：" + err.message; }
+  });
+  $("#obGo").addEventListener("click", async e => {
+    const out = $("#obOut"); out.style.display = "block"; out.textContent = "调用中…";
+    let params = {};
+    const raw = ($("#obParam").value || "").trim();
+    if (raw) { try { params = JSON.parse(raw); } catch (err) { out.textContent = "参数不是合法 JSON"; return; } }
+    try {
+      const d = await call("ob", { act: $("#obAct").value, params }, { wait: 60000 });
+      out.textContent = JSON.stringify(d.data !== undefined ? d.data : d, null, 2);
+    } catch (err) { out.textContent = "失败：" + err.message; }
+  });
+  $("#rawGo").addEventListener("click", async e => {
+    const out = $("#rawOut"); out.style.display = "block";
+    const act = ($("#rawAct").value || "").trim();
+    if (!act) return toast("写个动作名", "warn");
+    let p = {};
+    const raw = ($("#rawParam").value || "").trim();
+    if (raw) { try { p = JSON.parse(raw); } catch (err) { return toast("参数不是合法 JSON", "warn"); } }
+    out.textContent = "执行中…";
+    try { out.textContent = JSON.stringify(await call(act, p, { wait: 90000 }), null, 2); }
+    catch (err) { out.textContent = "失败：" + err.message; }
+  });
+
+  // 系统
+  $("#sysLoadStats").addEventListener("click", async e => {
+    const b = e.currentTarget;
+    b.disabled = true; b.classList.add("busy");
+    try {
+      const d = await call("get_stats", {}, { wait: 70000 });
+      ST = Object.assign({}, ST, { _procs: d.procs, _mem: d.mem });
+      renderSysProcs(d.procs);
+      renderSysMem(d.mem);
+      const pre = $("#sysRaw");
+      pre.style.display = "block";
+      pre.textContent = JSON.stringify({ procs: d.procs, mem: d.mem, tokens: (d.tokens || {}).total, msgs: d.msgs }, null, 2).slice(0, 20000);
+      toast(`已刷新：${(d.procs || []).length} 个进程`);
+    } catch (err) { toast("刷新失败：" + err.message, "err"); }
+    finally { b.disabled = false; b.classList.remove("busy"); }
+  });
+  $("#sysLoadFull").addEventListener("click", async e => {
+    const pre = $("#sysRaw"); pre.style.display = "block"; pre.textContent = "加载中…";
+    e.currentTarget.disabled = true; e.currentTarget.classList.add("busy");
+    try {
+      const d = await call("get_state", { full: true }, { wait: 90000 });
+      applyState(d.state, d.revision);
+      if (d.cfg) { ST = Object.assign({}, ST, { cfg: d.cfg }); }
+      if (d.mem) { ST = Object.assign({}, ST, { _mem: d.mem }); renderSysMem(d.mem); }
+      if (d.procs_n != null && !d.procs) {
+        $("#sysProcs").innerHTML = `<span class="muted">完整状态里 procs 被体积裁剪（${d.procs_n} 条），点「只刷进程/内存」看明细</span>`;
+      } else { renderSysProcs(d.procs); }
+      renderSys();
+      pre.textContent = JSON.stringify(d, null, 2).slice(0, 40000);
+      toast("已加载完整状态");
+    } catch (err) { pre.textContent = "失败：" + err.message; }
+    finally { e.currentTarget.disabled = false; e.currentTarget.classList.remove("busy"); }
+  });
+}
+
+function confirmRestart(which) {
+  const act = which === "AstrBot" ? "restart" : "restart_napcat";
+  const tip = which === "AstrBot"
+    ? "重启 AstrBot？约 6~10 秒内机器人不回复，登录态保留。"
+    : "重启 NapCat？会掉线，必须重新扫码。";
+  if (!window.confirm(tip)) return;
+  const btn = which === "AstrBot" ? $("#qkRestart") : $("#qkRestartNc");
+  run(btn, "ctrl", { action: act }, { wait: 120000 }).then(d => {
+    if (d) toast(which + " 重启指令已下发，约 10 秒后自动恢复");
+  });
+}
+
+/* ===================== Token 统计 ===================== */
+let tokenLoading = false;
+const TK_COLS = [
+  ["key", "键", (v, k) => k],
+  ["calls", "次数", "calls"],
+  ["inp", "输入", "in"],
+  ["cached", "缓存命中", "cached"],
+  ["out", "输出", "out"],
+  ["sum", "合计", "sum"]
+];
+
+/* daemon 返回的是数组：[{model|umo|d, calls, in, cached, out, sum}] */
+function tkTable(arr, keyField, keyLabel) {
+  if (!arr || !arr.length) return '<span class="muted">暂无数据</span>';
+  const head = `<th>${keyLabel}</th><th>次数</th><th>输入</th><th>缓存</th><th>输出</th><th>合计</th>`;
+  const body = arr.map(x => `<tr>
+      <td class="mono">${esc(x[keyField] == null ? "-" : x[keyField])}</td>
+      <td class="mono">${num(x.calls)}</td>
+      <td class="mono">${num(x.in)}</td>
+      <td class="mono">${num(x.cached)}</td>
+      <td class="mono">${num(x.out)}</td>
+      <td class="mono"><b>${num(x.sum)}</b></td>
+    </tr>`).join("");
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+async function loadToken() {
+  if (tokenLoading) return;
+  tokenLoading = true;
+  try {
+    const d = await call("get_stats", {}, { wait: 90000 });
+    const t = d.tokens || {};
+    if (t.total) {
+      $("#tkModel").innerHTML = `<div class="kv" style="margin-bottom:8px"><b>全部合计</b><span>${num(t.total.calls)} 次 · ${num(t.total.sum)} tokens</span></div>` +
+        tkTable(t.by_model, "model", "模型");
+      $("#tkUmo").innerHTML = tkTable(t.by_umo, "umo", "会话");
+      $("#tkDay").innerHTML = tkTable(t.by_day, "d", "日期");
+    } else {
+      $("#tkModel").innerHTML = tkTable(t.by_model, "model", "模型");
+      $("#tkUmo").innerHTML = tkTable(t.by_umo, "umo", "会话");
+      $("#tkDay").innerHTML = tkTable(t.by_day, "d", "日期");
+    }
+    const raw = $("#tkRaw");
+    if (raw) {
+      raw.style.display = "block";
+      raw.textContent = JSON.stringify({ tokens: t, msgs: d.msgs, mem: d.mem, procs: d.procs }, null, 2).slice(0, 20000);
+    }
+    // 顺手更新系统页
+    renderSysProcs(d.procs);
+    renderSysMem(d.mem);
+    if (!t.total && !(t.by_model || []).length) toast("没拿到 token 统计（provider_stats 表可能为空）", "warn");
+  } catch (e) {
+    toast("Token 统计加载失败：" + e.message, "err");
+  } finally { tokenLoading = false; }
+}
+
+/* ===================== 启动 ===================== */
+(async function boot() {
+  bind();
+  renderWelcomeGlobal();
+  await loadData();
+  // 首屏就拉一次 state，让开关有正确初值
+  try {
+    const d = await call("get_state", {}, { wait: 60000 });
+    applyState(d.state, d.revision);
+    renderWelcomeGlobal();
+  } catch (e) {
+    toast("首次同步失败：" + e.message + "（页面仍可操作）", "warn");
+  }
+  // 定时刷新数据
+  setInterval(() => { if (!document.hidden) loadData(); }, 15000);
+  // 聊天 tab 打开时重绘
+  setInterval(() => {
+    if ($("#pane-chat").classList.contains("on")) { renderChatList(); renderBubbles(); }
+  }, 8000);
+})();
+</script>
+</body>
+</html>
